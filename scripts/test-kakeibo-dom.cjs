@@ -1138,6 +1138,58 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     hOptIn.checked = false; reset();
   }
 
+  {
+    // ── 「保育料も試算する」で、上の「16歳未満の子」に保育所の子の人数を自動で入れる（2026-11-28・オーナー決定＝案A） ──
+    const doc = w.document;
+    const yg = doc.getElementById('famDepYoung'), ygH = doc.getElementById('famDepYoungHint'), hOpt = doc.getElementById('hoikuOptIn'), hSib = doc.getElementById('hoikuSiblings');
+    const fire = (id, t) => doc.getElementById(id).dispatchEvent(new w.Event(t, { bubbles: true }));
+    const tick = (v) => { hOpt.checked = v; fire('hoikuOptIn', 'change'); };
+    const sib = (v) => { hSib.value = v; fire('hoikuSiblings', 'change'); };
+    const enter = (v) => { setVal('famDepYoung', v); fire('famDepYoung', 'change'); };   // 利用者が入れて確定する
+    const clean = () => { hOpt.checked = false; hSib.value = '0'; w.syncYoungFromHoiku(); setVal('famDepYoung', ''); setVal('famDepGeneral', ''); setVal('famDepSpecific', ''); w.syncYoungFromHoiku(); };
+    A('16歳未満の自動入力: 関数と表示欄がある', typeof w.syncYoungFromHoiku === 'function' && !!yg && !!ygH);
+    if (sgOptIn) sgOptIn.checked = false;
+    clean();
+    A('16歳未満の自動入力: 印が無ければ空のまま・表示なし', yg.value === '' && ygH.style.display === 'none');
+    tick(true);
+    A(`16歳未満の自動入力: 印を付けると 1 人が入り、理由を出す（${yg.value}人）`, yg.value === '1' && /保育料を試算するので、保育所のお子さんを含めて 1人にしました/.test(ygH.textContent));
+    sib('1');
+    A(`16歳未満の自動入力: 在園の兄・姉 1 人を選ぶと 2 人になる（${yg.value}人）`, yg.value === '2' && /保育所のお子さんと在園の兄・姉を含めて 2人にしました/.test(ygH.textContent));
+    sib('0');
+    A(`16歳未満の自動入力: 兄・姉を 0 人に戻すと 1 人に戻る（${yg.value}人）`, yg.value === '1');
+    tick(false);
+    A(`16歳未満の自動入力: 印を外すと元（空）に戻り、表示も消える（"${yg.value}"）`, yg.value === '' && ygH.style.display === 'none');
+    // 利用者が入れた値は触らない
+    enter('3'); tick(true);
+    A(`16歳未満の自動入力: 3 人と入れてあれば、そのまま（${yg.value}人・表示なし）`, yg.value === '3' && ygH.style.display === 'none');
+    tick(false);
+    A(`16歳未満の自動入力: 印を外しても、利用者の 3 人は消さない（${yg.value}人）`, yg.value === '3');
+    // 足りないときは足し、外したら元の値に戻す
+    enter('1'); tick(true); sib('1');
+    A(`16歳未満の自動入力: 1 人と入れてあり兄・姉 1 人なら 2 人に足す（${yg.value}人）`, yg.value === '2' && ygH.style.display === 'block');
+    tick(false);
+    A(`16歳未満の自動入力: 印を外すと元の 1 人に戻す（${yg.value}人）`, yg.value === '1');
+    // 自動で入った値を利用者が書き換えたら、その値を優先する
+    clean(); tick(true); enter('4');
+    A(`16歳未満の自動入力: 自動の 1 人を 4 人に書き換えると、その値を優先（${yg.value}人・表示なし）`, yg.value === '4' && ygH.style.display === 'none');
+    tick(false);
+    A(`16歳未満の自動入力: そのあと印を外しても 4 人のまま（${yg.value}人）`, yg.value === '4');
+    // 連動先: 自動で入った 1 人は「在園していない年上のきょうだい」に数えない
+    clean(); tick(true);
+    A(`16歳未満の自動入力: 自動の 1 人は在園外のきょうだいに数えない（${doc.getElementById('hoikuOlderOut').value}人）`, doc.getElementById('hoikuOlderOut').value === '0');
+    // 計算: 欄を触らずに計算しても入り、結果は 1 人と入れたときと同じ
+    clean();
+    const hkN = '保育料（認可・0〜2歳）';
+    hOpt.checked = true;   // イベントなし＝計算のときに揃える経路
+    const y1 = await run({ salary: 2400000, age: 40, employment: 'kaishain' });
+    const y1v = yg.value, y1c = find(y1.heads, hkN), y1j = find(y1.heads, '住民税');
+    const y2 = await run({ salary: 2400000, age: 40, employment: 'kaishain', family: { young: 1 } });
+    const y2c = find(y2.heads, hkN), y2j = find(y2.heads, '住民税');
+    A(`16歳未満の自動入力: 計算すると 1 人が入り（${y1v}）、1 人と入れたときと保育料・住民税が同じ（${y1c && y1c[1]}・${y1j && y1j[1]}）`,
+      y1v === '1' && !!y1c && !!y2c && y1c[1] === y2c[1] && !!y1j && !!y2j && y1j[1] === y2j[1]);
+    clean();
+  }
+
   console.log(`\n結果: ${pass} passed, ${fail} failed`);
   process.exitCode = fail > 0 ? 1 : 0;
 })().catch(e => { console.error('HARNESS ERROR:', e); process.exit(1); });
