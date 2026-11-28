@@ -447,6 +447,7 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     if (optIn2) optIn2.checked = true;
     setVal('hoikuSpouse', '');
     const hA = await run({ salary: 6000000, age: 40, employment: 'kaishain', family: { spouseSalary: 3000000 } });
+    setVal('famSpouseSalary', ''); w.syncSpouseSalaries();   // 上の欄を消すと自動で入った値も消える（2026-11-28 連動）。そのあと保護者2の欄に手で入れる
     setVal('hoikuSpouse', '3000000');
     const hB = await run({ salary: 6000000, age: 40, employment: 'kaishain' });
     setVal('hoikuSpouse', '');
@@ -1094,6 +1095,47 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     A(`奨学金（${S9 / 10000}万）: 「いない」「控除は受けない」は配偶者控除なしの直算（${sgShortOf(noSp(S9))}）→ 実際 ${cn && cn[1]}／${ck && ck[1]}`,
       !!cn && !!ck && cn[1] === sgShortOf(noSp(S9)) && ck[1] === sgShortOf(noSp(S9)) && sgShortOf(noSp(S9)) !== sgShortOf(expectShogaku(S9, 0, 0, {})));
     if (sgOptIn) sgOptIn.checked = false;
+  }
+
+  {
+    // ── 保育料・奨学金の「配偶者の給与年収」に、上の「扶養・配偶者」の年収を自動で表示する（2026-11-28・オーナー指摘） ──
+    const doc = w.document;
+    const hk = doc.getElementById('hoikuSpouse'), sg = doc.getElementById('shogakuSpouse'), hkH = doc.getElementById('hoikuSpouseHint'), sgH = doc.getElementById('shogakuSpouseHint');
+    const fire = (id, t) => doc.getElementById(id).dispatchEvent(new w.Event(t, { bubbles: true }));
+    const type = (id, v) => { setVal(id, v); fire(id, 'input'); };
+    const digits = (el) => el.value.replace(/[^\d]/g, '');
+    const reset = () => { setVal('famSpouseSalary', ''); setVal('hoikuSpouse', ''); setVal('shogakuSpouse', ''); w.syncSpouseSalaries(); };
+    A('年収の連動: 連動の関数と表示欄がある', typeof w.syncSpouseSalaries === 'function' && !!hk && !!sg && !!hkH && !!sgH);
+    reset();
+    A('年収の連動: 上が空なら 2 つの欄も空・表示なし', hk.value === '' && sg.value === '' && hkH.style.display === 'none' && sgH.style.display === 'none');
+    type('famSpouseSalary', '3000000');
+    A(`年収の連動: 上に 300万を入れると 2 つの欄に自動で出る（${hk.value}／${sg.value}）`, hk.value === '3,000,000' && sg.value === '3,000,000'
+      && /年収（3,000,000 円）を入れています/.test(hkH.textContent) && /年収（3,000,000 円）を入れています/.test(sgH.textContent));
+    type('famSpouseSalary', '3500000');
+    A(`年収の連動: 上を書き換えると追いかける（${hk.value}）`, digits(hk) === '3500000' && digits(sg) === '3500000');
+    type('hoikuSpouse', '2000000');
+    A('年収の連動: 保育料の欄を書き換えると、その額を優先し、食い違いを出す（奨学金の欄は自動のまま）',
+      digits(hk) === '2000000' && /年収は 3,500,000 円ですが、ここに入れた 2,000,000 円で計算します/.test(hkH.textContent) && digits(sg) === '3500000');
+    type('famSpouseSalary', '4000000');
+    A(`年収の連動: 書き換えたあとは上を変えても上書きしない（保育料 ${hk.value}・奨学金 ${sg.value}）`, digits(hk) === '2000000' && digits(sg) === '4000000');
+    type('hoikuSpouse', '');
+    A(`年収の連動: 欄を空にすると自動に戻る（${hk.value}）`, digits(hk) === '4000000' && /を入れています/.test(hkH.textContent));
+    type('famSpouseSalary', '');
+    A('年収の連動: 上を消すと自動で入った値も消える', hk.value === '' && sg.value === '' && hkH.style.display === 'none');
+    // 計算: 自動で入った値で計算した結果は、欄が空のとき（これまで）と同じ。書き換えた額はその額で計算する
+    const hOptIn = doc.getElementById('hoikuOptIn'); hOptIn.checked = true; if (sgOptIn) sgOptIn.checked = false;
+    const hkName2 = '保育料（認可・0〜2歳）';
+    reset();
+    const a1 = await run({ salary: 6000000, age: 40, employment: 'kaishain', family: { spouseSalary: 3000000 } });
+    const a1v = hk.value, a1c = find(a1.heads, hkName2);
+    const a2 = await run({ salary: 6000000, age: 40, employment: 'kaishain', family: { spouseSalary: 3000000 } });   // 2 回目は欄に 3,000,000 が入った状態
+    const a2c = find(a2.heads, hkName2);
+    A(`年収の連動: 計算すると欄に上の年収が出て（${a1v}）、欄が空のときと同じ額（${a1c && a1c[1]}）`, a1v === '3,000,000' && !!a1c && !!a2c && a1c[1] === a2c[1]);
+    type('hoikuSpouse', '1000000');
+    const a3 = await run({ salary: 6000000, age: 40, employment: 'kaishain', family: { spouseSalary: 3000000 } });
+    const a3c = find(a3.heads, hkName2);
+    A(`年収の連動: 書き換えた 100万で計算する（${a3c && a3c[1]} ≤ ${a1c && a1c[1]}・欄 ${hk.value}）`, !!a3c && num(a3c[1]) <= num(a1c[1]) && digits(hk) === '1000000');
+    hOptIn.checked = false; reset();
   }
 
   console.log(`\n結果: ${pass} passed, ${fail} failed`);
