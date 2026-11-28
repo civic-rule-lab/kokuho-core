@@ -133,7 +133,7 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     setVal('bonus', opts.bonus != null ? String(opts.bonus) : '');
     // 扶養・配偶者（2026-10-11 X183）: 指定が無ければ「なし」に戻す
     const fam = opts.family || {};
-    if (w.document.getElementById('famSpouse')) w.document.getElementById('famSpouse').value = fam.spouse || 'none';
+    if (w.document.getElementById('famSpouse')) w.document.getElementById('famSpouse').value = fam.spouse || '';   // 既定＝「選んでください」（2026-11-28）
     setVal('famDepGeneral', fam.general ? String(fam.general) : '');
     setVal('famDepSpecific', fam.specific ? String(fam.specific) : '');
     setVal('famDepElderly', fam.elderly ? String(fam.elderly) : '');
@@ -1054,6 +1054,46 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     }
     A(`保育料の連動: 上で 16歳未満 2 人 → 欄を触らなくても在園外 1 人で計算する（年収 ${hit && hit.S / 10000}万: ${hit && hit.auto} ＜ 0 人に直すと ${hit && hit.zero}）`, !!hit);
     hOpt.checked = false; resetAuto();
+  }
+
+  {
+    // ── 配偶者の欄: 初期値は「選んでください」。決めつけず、選ばないまま計算したら結果に一言出す（2026-11-28・オーナー決定＝案A） ──
+    const selS = w.document.getElementById('famSpouse');
+    const optV = [...selS.options].map(o => o.value), optT = [...selS.options].map(o => o.textContent);
+    A(`配偶者の欄: 選択肢は 5 つ・先頭が「選んでください」（${optT.join('／')}）`,
+      optV.join('|') === '|none|general|elderly|kyodo' && optT[0] === '選んでください' && selS.options[0].defaultSelected && [...selS.options].filter(o => o.defaultSelected).length === 1);
+    if (sgOptIn) sgOptIn.checked = false;
+    const jm = (r) => { const c = find(r.heads, '住民税'); return c ? num(c[1]) : null; };
+    const noteOn = (r) => /配偶者控除は入れていません。配偶者がいる方は、上の「扶養・配偶者」の欄で選んでください/.test(r.sys);
+    const base = { salary: 5000000, age: 40, employment: 'kaishain' };
+    const u = await run(base);
+    const n = await run(Object.assign({}, base, { family: { spouse: 'none' } }));
+    const k = await run(Object.assign({}, base, { family: { spouse: 'kyodo' } }));
+    const g = await run(Object.assign({}, base, { family: { spouse: 'general' } }));
+    const e = await run(Object.assign({}, base, { family: { spouse: 'elderly' } }));
+    const us = await run(Object.assign({}, base, { family: { spouseSalary: 1000000 } }));
+    A(`配偶者の欄: 選ばないと「いない」と同じ額（住民税 ${jm(u)}円）で、結果に一言出す`, jm(u) > 0 && jm(u) === jm(n) && noteOn(u));
+    A('配偶者の欄: 「いない」を選ぶと一言は出ない', !noteOn(n));
+    A(`配偶者の欄: 「いる（控除は受けない）」は「いない」と同じ額で、一言は出ない（${jm(k)}円）`, jm(k) === jm(n) && !noteOn(k));
+    A(`配偶者の欄: 「いる（控除を受ける）」は住民税が下がり、一言は出ない（${jm(n)}円 → ${jm(g)}円）`, jm(g) < jm(n) && !noteOn(g));
+    A(`配偶者の欄: 70歳以上は 70歳未満以下の額（${jm(e)}円 ≤ ${jm(g)}円）`, jm(e) <= jm(g) && !noteOn(e));
+    A('配偶者の欄: 選ばなくても、配偶者の年収を入れた人には一言を出さない（所得から自動で判定）', !noteOn(us) && jm(us) < jm(u));
+    // 奨学金: 「いない」「控除は受けない」を選んだ人には、配偶者控除ありの近似を使わない。未選択はこれまでどおり近似
+    if (sgOptIn) sgOptIn.checked = true;
+    setVal('shogakuSpouse', ''); setSel('shogakuLevel', '大学'); setSel('shogakuSetti', '私立'); setSel('shogakuAttend', '自宅');
+    const bridge = SG.bridge(), spec = SG.spec();
+    const noSp = (S) => bridge.calcFromIncome(spec, null, { supportersIncome: [{ salary: S, pension: 0, age: 40, socialInsurance: expectShahoAnnual(S, 0, 40), hasSpouseDeduction: false, dependents: 1 }],
+      student: { level: '大学', schoolType: '私立', attendance: '自宅' }, childrenCount: 1 });
+    let S9 = 3000000;
+    for (let S = 2000000; S <= 6000000; S += 100000) { if (sgShortOf(noSp(S)) !== sgShortOf(expectShogaku(S, 0, 0, {}))) { S9 = S; break; } }
+    const su = await run({ salary: S9, age: 40, employment: 'kaishain' });
+    const sn = await run({ salary: S9, age: 40, employment: 'kaishain', family: { spouse: 'none' } });
+    const sk = await run({ salary: S9, age: 40, employment: 'kaishain', family: { spouse: 'kyodo' } });
+    const cu = find(su.heads, sgName), cn = find(sn.heads, sgName), ck = find(sk.heads, sgName);
+    A(`奨学金（${S9 / 10000}万）: 未選択は近似（${sgShortOf(expectShogaku(S9, 0, 0, {}))}）→ 実際 ${cu && cu[1]}`, !!cu && cu[1] === sgShortOf(expectShogaku(S9, 0, 0, {})));
+    A(`奨学金（${S9 / 10000}万）: 「いない」「控除は受けない」は配偶者控除なしの直算（${sgShortOf(noSp(S9))}）→ 実際 ${cn && cn[1]}／${ck && ck[1]}`,
+      !!cn && !!ck && cn[1] === sgShortOf(noSp(S9)) && ck[1] === sgShortOf(noSp(S9)) && sgShortOf(noSp(S9)) !== sgShortOf(expectShogaku(S9, 0, 0, {})));
+    if (sgOptIn) sgOptIn.checked = false;
   }
 
   console.log(`\n結果: ${pass} passed, ${fail} failed`);
