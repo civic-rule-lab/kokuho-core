@@ -149,15 +149,15 @@ function sameAsEngine(label, input, opt) {
   A('全角の数字は半角になり、金額欄は欄を離れるとカンマが付く', (set('selfAmount', '１５０００００'), $('selfAmount').value === '1,500,000'));
   A('年齢・人数の欄にはカンマが付かない', (set('age', '３０'), $('age').value === '30') && (set('selfDeps', '1000'), $('selfDeps').value === '1000'));
   set('selfDeps', '');
-  A('Enter: 納付方法 → 年齢 → 学生 → 収入の種類 → 金額 → 扶養 3 欄 → 控除 → 本人の状況',
-    enter('method') === 'age' && enter('age') === 'student' && enter('student') === 'selfKind' && enter('selfKind') === 'selfAmount' && enter('selfAmount') === 'selfDeps' && enter('selfDeps') === 'selfDeps16' && enter('selfDeps16') === 'selfDeps70' && enter('selfDeps70') === 'selfDed' && enter('selfDed') === 'selfStatus');
-  A('Enter: 本人の状況 → 配偶者（いない）→ 世帯主（本人）→ 付加保険料（配偶者・世帯主の欄を飛ばす）', enter('selfStatus') === 'spouse' && enter('spouse') === 'householder' && enter('householder') === 'tsuka');
-  A('Enter: 付加保険料は終了マーク（動かない）。終了マークは 1 つ', enter('tsuka') === 'tsuka' && d.querySelectorAll('[data-step-end]').length === 1);
+  A('Enter: 納付方法 → 付加保険料 → 年齢 → 学生 → 収入の種類 → 金額 → 扶養 3 欄 → 控除 → 本人の状況',
+    enter('method') === 'tsuka' && enter('tsuka') === 'age' && enter('age') === 'student' && enter('student') === 'selfKind' && enter('selfKind') === 'selfAmount' && enter('selfAmount') === 'selfDeps' && enter('selfDeps') === 'selfDeps16' && enter('selfDeps16') === 'selfDeps70' && enter('selfDeps70') === 'selfDed' && enter('selfDed') === 'selfStatus');
+  A('Enter: 本人の状況 → 配偶者（いない）→ 世帯主（配偶者の欄を飛ばす）。世帯主が本人なら次の欄が無いので動かない', enter('selfStatus') === 'spouse' && enter('spouse') === 'householder' && enter('householder') === 'householder');
+  A('終了マークは 1 つで、最後の欄（世帯主の社会保険料控除など）に付く。付加保険料は ① の枠にある', d.querySelectorAll('[data-step-end]').length === 1 && $('hhDed').hasAttribute('data-step-end') && $('tsuka').closest('.fz-card') === $('method').closest('.fz-card') && $('householder').closest('.fz-card') !== $('tsuka').closest('.fz-card'));
   A('日本語入力の確定の Enter では動かない', enter('selfAmount', { isComposing: true }) === 'selfAmount' && enter('selfAmount', { keyCode: 229 }) === 'selfAmount');
   sel('spouse', 'yes'); sel('householder', 'other');
   A('配偶者「いる」・世帯主「別の人」で欄が出る', $('spouseBox').style.display === '' && $('hhBox').style.display === '');
-  A('Enter: 配偶者 → 種類 → 金額 → 扶養 → 控除 → 世帯主 → 種類 → 金額 → 扶養 → 控除 → 付加保険料',
-    enter('spouse') === 'spouseKind' && enter('spouseKind') === 'spouseAmount' && enter('spouseAmount') === 'spouseDeps' && enter('spouseDeps') === 'spouseDed' && enter('spouseDed') === 'householder' && enter('householder') === 'hhKind' && enter('hhKind') === 'hhAmount' && enter('hhAmount') === 'hhDeps' && enter('hhDeps') === 'hhDed' && enter('hhDed') === 'tsuka');
+  A('Enter: 配偶者 → 種類 → 金額 → 扶養 → 控除 → 世帯主 → 種類 → 金額 → 扶養 → 控除（終了マーク・動かない）',
+    enter('spouse') === 'spouseKind' && enter('spouseKind') === 'spouseAmount' && enter('spouseAmount') === 'spouseDeps' && enter('spouseDeps') === 'spouseDed' && enter('spouseDed') === 'householder' && enter('householder') === 'hhKind' && enter('hhKind') === 'hhAmount' && enter('hhAmount') === 'hhDeps' && enter('hhDeps') === 'hhDed' && enter('hhDed') === 'hhDed');
   sel('spouse', 'none'); sel('householder', 'self');
   A('戻すと欄が消える', $('spouseBox').style.display === 'none' && $('hhBox').style.display === 'none');
   {
@@ -256,6 +256,8 @@ function sameAsEngine(label, input, opt) {
   A('審査の順を書いている（全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除）', body().includes('全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除'));
   // 免除・納付猶予の年度（7月〜翌年6月）と学生納付特例の年度（4月〜翌年3月）は別。使う所得の年は同じ（施行規則 第77条・第77条の2・第77条の4）
   A('学生納付特例の年度（2026年4月〜2027年3月）と、同じ 2025 年の所得で審査されることを書いている（入力欄のそば・計算の前提）', body().includes('学生納付特例の令和8年度分は2026年4月〜2027年3月で、同じ2025年の所得で審査されます。') && body().includes('学生納付特例は令和8年度分（2026年4月〜2027年3月）で、どちらも2025年中の所得を使う。'));
+  // 世帯主の欄は「本人」「配偶者」を聞き直しているように見えないよう、だれが世帯主かを選ぶ形にする
+  A('世帯主の選択肢は「本人か配偶者が世帯主」（既定）と「親など、別の人が世帯主」で、欄が出る条件を説明している', (() => { const o = [...$('householder').options].map((e) => e.textContent); return o[0] === '本人か配偶者が世帯主' && o[1] === '親など、別の人が世帯主' && $('householder').value === 'self' && $('householderHint').textContent.includes('世帯主が本人でも配偶者でもないときだけ'); })());
   // 期間の説明は入力の前に置くと長いので、② の枠の最後に「免除について」で始めて置く
   A('期間の説明は ② の枠の最後にあり「免除について」で始まる（見出しのすぐ下には置かない）', (() => { const h = $('periodHint'); if (!h) return false; const card = h.closest('.fz-card'); return card.contains($('selfAmount')) && card.lastElementChild === h && h.textContent.startsWith('免除について：') && !card.querySelector('.fz-card-title').nextElementSibling.classList.contains('hint'); })());
   // 配偶者・世帯主の「扶養親族等の数」は、だれが扶養している人の数かを欄のそばに書く（本人の欄と取り違えないように）
