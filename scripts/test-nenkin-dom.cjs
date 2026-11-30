@@ -261,8 +261,8 @@ function sameAsEngine(label, input, opt) {
   // 配偶者・世帯主の「扶養親族等の数」は、だれが扶養している人の数かを欄のそばに書く（本人の欄と取り違えないように）
   {
     const sp = $('spouseDepsHint'), hh = $('hhDepsHint');
-    A('配偶者の扶養親族等の数に説明がある（配偶者が扶養している人・本人の分は②・16歳未満も数える・上限は制度値）', !!sp && $('spouseBox').contains(sp) && sp.textContent.includes('配偶者が扶養している人の数') && sp.textContent.includes('本人が扶養している人は②に入れ、ここには数えません') && sp.textContent.includes('16歳未満の子も数えます') && sp.textContent.includes(`所得${man(fuyoLimit)}以下`), sp && sp.textContent);
-    A('世帯主の扶養親族等の数に説明がある（世帯主が扶養している人・本人や配偶者の分は数えない）', !!hh && $('hhBox').contains(hh) && hh.textContent.includes('世帯主が扶養している人の数') && hh.textContent.includes('本人や配偶者が扶養している人は、ここには数えません'), hh && hh.textContent);
+    A('配偶者の扶養親族等の数に説明がある（配偶者の扶養に入っている人・本人を数える場合・②で数えた人は入れない・16歳未満も数える・例・上限は制度値）', !!sp && $('spouseBox').contains(sp) && sp.textContent.includes('配偶者の扶養に入っている人の人数') && sp.textContent.includes('本人を 1 人と数えます') && sp.textContent.includes('②で数えた人（本人の扶養に入っている人）は、ここには入れません') && sp.textContent.includes('16歳未満の子も数えます') && sp.textContent.includes('例：本人と子 1 人が配偶者の扶養に入っている → 2') && sp.textContent.includes(`本人の所得が${man(fuyoLimit)}以下`) && sp.querySelectorAll('li').length === 3, sp && sp.textContent);
+    A('世帯主の扶養親族等の数に説明がある（世帯主の扶養に入っている人・②や配偶者の欄で数えた人は入れない）', !!hh && $('hhBox').contains(hh) && hh.textContent.includes('世帯主の扶養に入っている人の人数') && hh.textContent.includes('16歳未満の子も数えます') && hh.textContent.includes('②や配偶者の欄で数えた人は、ここには入れません'), hh && hh.textContent);
     // 「社会保険料控除など」は経費と別で、収入の種類が「所得」でも入れる欄。そのことを 3 人の欄それぞれに書く
     const KEY = '経費とは別のものなので、収入の種類で「所得」を選んだときも入れます。';
     A('社会保険料控除などの欄に「所得を選んだときも入れる」説明がある（本人・配偶者・世帯主）', ['selfDedHint', 'spouseDedHint', 'hhDedHint'].every((id) => $(id) && $(id).textContent.includes(KEY)) && $('spouseBox').contains($('spouseDedHint')) && $('hhBox').contains($('hhDedHint')), ['selfDedHint', 'spouseDedHint', 'hhDedHint'].filter((id) => !$(id) || !$(id).textContent.includes(KEY)).join(' '));
