@@ -256,6 +256,8 @@ function sameAsEngine(label, input, opt) {
   A('審査の順を書いている（全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除）', body().includes('全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除'));
   // 免除・納付猶予の年度（7月〜翌年6月）と学生納付特例の年度（4月〜翌年3月）は別。使う所得の年は同じ（施行規則 第77条・第77条の2・第77条の4）
   A('学生納付特例の年度（2026年4月〜2027年3月）と、同じ 2025 年の所得で審査されることを書いている（入力欄のそば・計算の前提）', body().includes('学生納付特例の令和8年度分は2026年4月〜2027年3月で、同じ2025年の所得で審査されます。') && body().includes('学生納付特例は令和8年度分（2026年4月〜2027年3月）で、どちらも2025年中の所得を使う。'));
+  // 期間の説明は入力の前に置くと長いので、② の枠の最後に「免除について」で始めて置く
+  A('期間の説明は ② の枠の最後にあり「免除について」で始まる（見出しのすぐ下には置かない）', (() => { const h = $('periodHint'); if (!h) return false; const card = h.closest('.fz-card'); return card.contains($('selfAmount')) && card.lastElementChild === h && h.textContent.startsWith('免除について：') && !card.querySelector('.fz-card-title').nextElementSibling.classList.contains('hint'); })());
   // 配偶者・世帯主の「扶養親族等の数」は、だれが扶養している人の数かを欄のそばに書く（本人の欄と取り違えないように）
   {
     const sp = $('spouseDepsHint'), hh = $('hhDepsHint');
