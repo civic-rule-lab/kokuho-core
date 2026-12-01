@@ -53,7 +53,12 @@ const num = s => Number(String(s).replace(/[^0-9]/g, ''));
 
   // 4. 未入力
   await w.calcShotoku(); await wait(10);
-  A('給与未入力: 結果を出さず入力を求める', /給与収入を入れてください/.test(res()) && bigAmount() === null);
+  A('給与・その他の所得とも未入力: 結果を出さず入力を求める', /給与収入か、その他の所得を入れてください/.test(res()) && bigAmount() === null);
+  // 個人事業の方は、事業所得を「その他の所得」に入れ、給与収入は空欄のまま計算できる（そのことを欄のそばと計算の前提に書く）
+  A('個人事業主の入れ方を書いている（欄の見出し・2 行目の説明・計算の前提）', d.querySelector('label[for="otherIncome"]').textContent === '個人事業主（確定申告の所得金額）、その他の所得、雑所得（任意）' && d.getElementById('jigyoHint').textContent === '収入から経費を引いた後の金額を入れます。個人事業主の方は、確定申告書の所得金額（青色申告特別控除を引いた後）を入れ、給与収入は空欄にします。無ければ空欄。' && d.getElementById('jigyoHint').nextElementSibling.id === 'otherIncome' && d.body.textContent.includes('個人事業主の方は、事業所得を①の「個人事業主（確定申告の所得金額）、その他の所得、雑所得」の欄に入れる。個人事業税・消費税は含まない'));
+  set('otherIncome', '3000000'); await w.calcShotoku(); await wait(10);
+  A('給与が空欄でも、その他の所得（架空 300 万円）だけで結果が出る', bigAmount() !== null && bigAmount() > 0 && /その他の所得 3,000,000/.test(res()));
+  set('otherIncome', '');
 
   // 3. Enter の順（配偶者なし → 7 を飛ばす）
   A('Enter: 1 → 2 → 3 → 4a → 4b', enter('salary') === 'otherIncome' && enter('otherIncome') === 'socialInsurance' && enter('socialInsurance') === 'ideco' && enter('ideco') === 'lifeIns');
