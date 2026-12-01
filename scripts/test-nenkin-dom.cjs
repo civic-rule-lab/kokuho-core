@@ -75,7 +75,9 @@ const w = dom.window, d = w.document;
 Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { for (let n = this; n; n = n.parentElement) if (n.style && n.style.display === 'none') return null; return this.parentNode; } });
 const $ = (id) => d.getElementById(id);
 const set = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('blur')); };
-const sel = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); };
+// 選択欄は id、横並びのチェック式（配偶者・世帯主）は name と value で選ぶ
+const sel = (id, v) => { const e = $(id); if (e) { e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); return; } const r = d.querySelector(`input[type="radio"][name="${id}"][value="${v}"]`); r.checked = true; r.dispatchEvent(new w.Event('change', { bubbles: true })); };
+const picked = (name) => { const r = d.querySelector(`input[type="radio"][name="${name}"]:checked`); return r ? r.value : null; };
 const enter = (id, opt) => { const el = $(id); el.focus(); el.dispatchEvent(new w.KeyboardEvent('keydown', Object.assign({ key: 'Enter', bubbles: true, cancelable: true }, opt))); return d.activeElement.id; };
 const res = () => $('result').textContent.replace(/\s+/g, ' ');
 const amt = (id) => { const e = $(id); if (!e) return undefined; const m = e.textContent.trim().match(/^([0-9,]+) 円$/); return m ? Number(m[1].replace(/,/g, '')) : NaN; };
@@ -151,13 +153,13 @@ function sameAsEngine(label, input, opt) {
   set('selfDeps', '');
   A('Enter: 納付方法 → 付加保険料 → 年齢 → 学生 → 収入の種類 → 金額 → 扶養 3 欄 → 控除 → 本人の状況',
     enter('method') === 'tsuka' && enter('tsuka') === 'age' && enter('age') === 'student' && enter('student') === 'selfKind' && enter('selfKind') === 'selfAmount' && enter('selfAmount') === 'selfDeps' && enter('selfDeps') === 'selfDeps16' && enter('selfDeps16') === 'selfDeps70' && enter('selfDeps70') === 'selfDed' && enter('selfDed') === 'selfStatus');
-  A('Enter: 本人の状況 → 配偶者（いない）→ 世帯主（配偶者の欄を飛ばす）。世帯主が本人なら次の欄が無いので動かない', enter('selfStatus') === 'spouse' && enter('spouse') === 'householder' && enter('householder') === 'householder');
-  A('終了マークは 1 つで、最後の欄（世帯主の社会保険料控除など）に付く。付加保険料は ① の枠にある', d.querySelectorAll('[data-step-end]').length === 1 && $('hhDed').hasAttribute('data-step-end') && $('tsuka').closest('.fz-card') === $('method').closest('.fz-card') && $('householder').closest('.fz-card') !== $('tsuka').closest('.fz-card'));
+  A('Enter: 配偶者なし・世帯主が本人なら、本人の状況の次の欄が無いので動かない（チェック式の欄は Enter の対象外）', enter('selfStatus') === 'selfStatus' && d.querySelectorAll('input[type="radio"][data-step]').length === 0);
+  A('終了マークは 1 つで、最後の欄（世帯主の社会保険料控除など）に付く。付加保険料は ① の枠にある', d.querySelectorAll('[data-step-end]').length === 1 && $('hhDed').hasAttribute('data-step-end') && $('tsuka').closest('.fz-card') === $('method').closest('.fz-card') && $('householderSelf').closest('.fz-card') !== $('tsuka').closest('.fz-card'));
   A('日本語入力の確定の Enter では動かない', enter('selfAmount', { isComposing: true }) === 'selfAmount' && enter('selfAmount', { keyCode: 229 }) === 'selfAmount');
   sel('spouse', 'yes'); sel('householder', 'other');
   A('配偶者「いる」・世帯主「別の人」で欄が出る', $('spouseBox').style.display === '' && $('hhBox').style.display === '');
-  A('Enter: 配偶者 → 種類 → 金額 → 扶養 → 控除 → 世帯主 → 種類 → 金額 → 扶養 → 控除（終了マーク・動かない）',
-    enter('spouse') === 'spouseKind' && enter('spouseKind') === 'spouseAmount' && enter('spouseAmount') === 'spouseDeps' && enter('spouseDeps') === 'spouseDed' && enter('spouseDed') === 'householder' && enter('householder') === 'hhKind' && enter('hhKind') === 'hhAmount' && enter('hhAmount') === 'hhDeps' && enter('hhDeps') === 'hhDed' && enter('hhDed') === 'hhDed');
+  A('Enter: 本人の状況 → 配偶者の種類 → 金額 → 扶養 → 控除 → 世帯主の種類 → 金額 → 扶養 → 控除（終了マーク・動かない）',
+    enter('selfStatus') === 'spouseKind' && enter('spouseKind') === 'spouseAmount' && enter('spouseAmount') === 'spouseDeps' && enter('spouseDeps') === 'spouseDed' && enter('spouseDed') === 'hhKind' && enter('hhKind') === 'hhAmount' && enter('hhAmount') === 'hhDeps' && enter('hhDeps') === 'hhDed' && enter('hhDed') === 'hhDed');
   sel('spouse', 'none'); sel('householder', 'self');
   A('戻すと欄が消える', $('spouseBox').style.display === 'none' && $('hhBox').style.display === 'none');
   {
@@ -260,7 +262,9 @@ function sameAsEngine(label, input, opt) {
   A('「免除について」は枠（hint-box）で、頭が太字。枠の色は制度色のトークン', (() => { const h = $('periodHint'); const st = h.querySelector('strong'); return h.classList.contains('hint-box') && !!st && st.textContent === '免除について：' && /\.hint-box\{[^}]*var\(--tint\)[^}]*var\(--acc-soft\)/.test(html); })());
   A('ラベルは言葉の途中で折り返さない（「（任意）」「扶養親族等の数」「社会保険料控除など」をひとまとまりにする）', (() => { const nb = (id) => { const e = d.querySelector(`label[for="${id}"] .nb`); return e ? e.textContent : ''; }; return nb('selfDed') === '（任意）' && nb('spouseDeps') === '扶養親族等の数' && nb('hhDeps') === '扶養親族等の数' && nb('spouseDed') === '社会保険料控除など' && nb('hhDed') === '社会保険料控除など' && /\.nb\{display:inline-block;\}/.test(html); })());
   // 世帯主の欄は「本人」「配偶者」を聞き直しているように見えないよう、だれが世帯主かを選ぶ形にする
-  A('世帯主の選択肢は「本人か配偶者が世帯主」（既定）と「親など、別の人が世帯主」で、欄が出る条件を説明している', (() => { const o = [...$('householder').options].map((e) => e.textContent); return o[0] === '本人か配偶者が世帯主' && o[1] === '親など、別の人が世帯主' && $('householder').value === 'self' && $('householderHint').textContent.includes('世帯主が本人でも配偶者でもないときだけ'); })());
+  A('配偶者は「いる」「いない」（既定）の横並びのチェック式', (() => { const r = [...d.querySelectorAll('input[type="radio"][name="spouse"]')]; return r.length === 2 && r.map((e) => e.parentElement.textContent.trim()).join('|') === 'いる|いない' && picked('spouse') === 'none' && r[0].closest('.choice-row').getAttribute('aria-labelledby') === 'spouseTitle' && $('spouseTitle').textContent === '配偶者'; })());
+  A('世帯主は「本人か配偶者」（既定）「親など別の人」の横並びのチェック式で、欄が出る条件を説明している', (() => { const r = [...d.querySelectorAll('input[type="radio"][name="householder"]')]; return r.length === 2 && r.map((e) => e.parentElement.textContent.trim()).join('|') === '本人か配偶者|親など別の人' && picked('householder') === 'self' && $('householderTitle').textContent === '世帯主（住民票の世帯主）' && $('householderHint').textContent.includes('世帯主が本人でも配偶者でもないときだけ'); })());
+  A('チェック式の見た目は制度色のトークン（選んだ側に ✓ と色）', /\.choice input:checked::after\{content:"✓"/.test(html) && /\.choice:has\(input:checked\)\{[^}]*var\(--acc-soft\)[^}]*var\(--tint\)/.test(html));
   // 期間の説明は入力の前に置くと長いので、② の枠の最後に「免除について」で始めて置く
   A('期間の説明は ② の枠の最後にあり「免除について」で始まる（見出しのすぐ下には置かない）', (() => { const h = $('periodHint'); if (!h) return false; const card = h.closest('.fz-card'); return card.contains($('selfAmount')) && card.lastElementChild === h && h.textContent.startsWith('免除について：') && !card.querySelector('.fz-card-title').nextElementSibling.classList.contains('hint'); })());
   // 配偶者・世帯主の「扶養親族等の数」は、だれが扶養している人の数かを欄のそばに書く（本人の欄と取り違えないように）
@@ -274,7 +278,7 @@ function sameAsEngine(label, input, opt) {
     A('配偶者・世帯主の説明に「一部免除の基準に足す」「空欄なら 0 円」がある', ['spouseDedHint', 'hhDedHint'].every((id) => $(id) && $(id).textContent.includes('一部免除の基準に足します。') && $(id).textContent.includes('空欄なら 0 円として計算します。')));
     // 説明どおり、収入の種類が「所得」でも配偶者の控除の欄が計算に効く（架空の世帯: 本人 30 歳・所得 0、配偶者の所得 200 万円）
     {
-      const run = (ded) => { clearAll(); set('age', '30'); set('selfAmount', '0'); $('spouse').value = 'yes'; $('spouse').dispatchEvent(new d.defaultView.Event('change', { bubbles: true })); $('spouseKind').value = 'income'; set('spouseAmount', '2000000'); set('spouseDed', ded); calc(); return res(); };
+      const run = (ded) => { clearAll(); set('age', '30'); set('selfAmount', '0'); sel('spouse', 'yes'); $('spouseKind').value = 'income'; set('spouseAmount', '2000000'); set('spouseDed', ded); calc(); return res(); };
       const r0 = run('0'), r1 = run('1500000');
       A('収入の種類が「所得」でも、配偶者の社会保険料控除などを入れると結果が変わる', r0 !== r1 && r0.length > 0 && r1.length > 0);
     }
