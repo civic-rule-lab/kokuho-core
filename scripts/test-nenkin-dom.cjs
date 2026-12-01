@@ -262,7 +262,16 @@ function sameAsEngine(label, input, opt) {
   A('「免除について」は枠（hint-box）で、頭が太字。枠の色は制度色のトークン', (() => { const h = $('periodHint'); const st = h.querySelector('strong'); return h.classList.contains('hint-box') && !!st && st.textContent === '免除について：' && /\.hint-box\{[^}]*var\(--tint\)[^}]*var\(--acc-soft\)/.test(html); })());
   A('ラベルは言葉の途中で折り返さない（「（任意）」「扶養親族等の数」「社会保険料控除など」をひとまとまりにする）', (() => { const nb = (id) => { const e = d.querySelector(`label[for="${id}"] .nb`); return e ? e.textContent : ''; }; return nb('selfDed') === '（任意）' && nb('spouseDeps') === '扶養親族等の数' && nb('hhDeps') === '扶養親族等の数' && nb('spouseDed') === '社会保険料控除など' && nb('hhDed') === '社会保険料控除など' && /\.nb\{display:inline-block;\}/.test(html); })());
   // 世帯主の欄は「本人」「配偶者」を聞き直しているように見えないよう、だれが世帯主かを選ぶ形にする
-  A('配偶者は「いる」「いない」（既定）の横並びのチェック式', (() => { const r = [...d.querySelectorAll('input[type="radio"][name="spouse"]')]; return r.length === 2 && r.map((e) => e.parentElement.textContent.trim()).join('|') === 'いる|いない' && picked('spouse') === 'none' && r[0].closest('.choice-row').getAttribute('aria-labelledby') === 'spouseTitle' && $('spouseTitle').textContent === '配偶者'; })());
+  A('配偶者は「いる」「いない」の横並びのチェック式', (() => { const r = [...d.querySelectorAll('input[type="radio"][name="spouse"]')]; return r.length === 2 && r.map((e) => e.parentElement.textContent.trim()).join('|') === 'いる|いない' && r[0].closest('.choice-row').getAttribute('aria-labelledby') === 'spouseTitle' && $('spouseTitle').textContent === '配偶者'; })());
+  // 配偶者は最初はどちらも選ばれていない。既定値のまま進んで判定を誤らないよう、選ぶまで結果を出さない
+  A('配偶者は最初は未選択（生成物の HTML に checked が無い）', !/name="spouse"[^>]*checked/.test(html) && /name="householder"[^>]*value="self" checked/.test(html));
+  {
+    clearAll(); d.querySelectorAll('input[name="spouse"]').forEach((r) => { r.checked = false; }); set('age', '30'); set('selfAmount', '0'); calc();
+    A('配偶者が未選択なら結果を出さず、選ぶよう案内する', picked('spouse') === null && !hasResult() && res().includes('配偶者がいるかどうかを選んでください') && !res().includes('円'));
+    sel('spouse', 'none'); calc();
+    A('「いない」を選ぶと結果が出る', hasResult());
+    clearAll();
+  }
   A('世帯主は「本人か配偶者」（既定）「親など別の人」の横並びのチェック式で、欄が出る条件を説明している', (() => { const r = [...d.querySelectorAll('input[type="radio"][name="householder"]')]; return r.length === 2 && r.map((e) => e.parentElement.textContent.trim()).join('|') === '本人か配偶者|親など別の人' && picked('householder') === 'self' && $('householderTitle').textContent === '世帯主（住民票の世帯主）' && $('householderHint').textContent.includes('世帯主が本人でも配偶者でもないときだけ'); })());
   A('チェック式の見た目は制度色のトークン（選んだ側に ✓ と色）', /\.choice input:checked::after\{content:"✓"/.test(html) && /\.choice:has\(input:checked\)\{[^}]*var\(--acc-soft\)[^}]*var\(--tint\)/.test(html));
   // 期間の説明は入力の前に置くと長いので、② の枠の最後に「免除について」で始めて置く
