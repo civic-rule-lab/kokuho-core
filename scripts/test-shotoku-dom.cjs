@@ -36,7 +36,9 @@ const num = s => Number(String(s).replace(/[^0-9]/g, ''));
   const w = dom.window, d = w.document;
   Object.defineProperty(w.HTMLElement.prototype, 'offsetParent', { get() { for (let n = this; n; n = n.parentElement) if (n.style && n.style.display === 'none') return null; return this.parentNode; } });
   const set = (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); e.dispatchEvent(new w.Event('blur')); };
-  const sel = (id, v) => { const e = d.getElementById(id); e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  // セレクトにも、ラジオ（name で引く）にも使う
+  const sel = (id, v) => { const e = d.getElementById(id); if (e) { e.value = v; e.dispatchEvent(new w.Event('change', { bubbles: true })); return; } const r = d.querySelector(`input[type="radio"][name="${id}"][value="${v}"]`); r.checked = true; r.dispatchEvent(new w.Event('change', { bubbles: true })); };
+  const picked = name => { const r = d.querySelector(`input[type="radio"][name="${name}"]:checked`); return r ? r.value : ''; };
   const chk = (id, on) => { const e = d.getElementById(id); e.checked = on; e.dispatchEvent(new w.Event('change', { bubbles: true })); };
   const res = () => d.getElementById('result').textContent.replace(/\s+/g, ' ');
   const bigAmount = () => { const e = d.querySelector('#result .amount.big'); return e ? num(e.textContent) : null; };
@@ -62,9 +64,17 @@ const num = s => Number(String(s).replace(/[^0-9]/g, ''));
 
   // 3. Enter の順（配偶者なし → 7 を飛ばす）
   A('Enter: 1 → 2 → 3 → 4a → 4b', enter('salary') === 'otherIncome' && enter('otherIncome') === 'socialInsurance' && enter('socialInsurance') === 'ideco' && enter('ideco') === 'lifeIns');
-  A('Enter: 4b → 5a → 5b → 6 → 8a（配偶者なしなので 7 を飛ばす）', enter('lifeIns') === 'quakeIns' && enter('quakeIns') === 'medical' && enter('medical') === 'spouse' && enter('spouse') === 'depGeneral');
+  // 配偶者は横並びのラジオ（左「いない」1 段・右「いる」を年齢で 2 段）。ラジオは Enter 移動の対象外（共通 UI 規則 §2-6）
+  const sp = [...d.querySelectorAll('input[type="radio"][name="spouse"]')];
+  A('配偶者はラジオ 3 つ（いない・70歳未満・70歳以上）。最初は「いない」。data-step を持たない', sp.map(r => r.value).join() === 'none,general,elderly' && picked('spouse') === 'none' && sp.every(r => !r.hasAttribute('data-step')) && !d.querySelector('select#spouse') && d.querySelector('[role="radiogroup"][aria-labelledby="spouseTitle"]') && d.getElementById('spouseTitle').textContent === '配偶者');
+  A('配偶者「いない」は左に 1 段（2 段ぶんの高さ）、右に「いる」が 2 段', d.getElementById('spouseNone').parentElement.classList.contains('choice-tall') && d.getElementById('spouseGeneral').parentElement.textContent.trim() === 'いる70歳未満' && d.getElementById('spouseElderly').parentElement.textContent.trim() === 'いる70歳以上' && d.querySelectorAll('.choice-grid .choice-sub').length === 2);
+  A('配偶者「いない」: 給与収入の欄は出ない', d.getElementById('spouseBox').style.display === 'none');
+  A('Enter: 4b → 5a → 5b → 8a（配偶者なしなので 7 を飛ばす）', enter('lifeIns') === 'quakeIns' && enter('quakeIns') === 'medical' && enter('medical') === 'depGeneral');
   sel('spouse', 'general');
-  A('Enter: 配偶者ありなら 6 → 7 → 8a', enter('spouse') === 'spouseSalary' && enter('spouseSalary') === 'depGeneral');
+  A('配偶者「いる」を選ぶと給与収入の欄が出る', d.getElementById('spouseBox').style.display === '');
+  A('Enter: 配偶者ありなら 5b → 7 → 8a', enter('medical') === 'spouseSalary' && enter('spouseSalary') === 'depGeneral');
+  sel('spouse', 'elderly');
+  A('配偶者「いる・70歳以上」でも給与収入の欄が出る', d.getElementById('spouseBox').style.display === '' && picked('spouse') === 'elderly');
   sel('spouse', 'none');
   A('Enter: 8a → 8b → 9a → 9b → 10 → 11 → 12 → 13a → 13b → 13c → 14', enter('depGeneral') === 'depSpecific' && enter('depSpecific') === 'depElderly' && enter('depElderly') === 'depParent' && enter('depParent') === 'tokuteiCount' && enter('tokuteiCount') === 'selfStatus' && enter('selfStatus') === 'selfDisability' && enter('selfDisability') === 'famDisGeneral' && enter('famDisGeneral') === 'famDisSpecial' && enter('famDisSpecial') === 'famDisCoRes' && enter('famDisCoRes') === 'mortgage');
   A('Enter: 14（終了マーク）では何もしない', enter('mortgage') === 'mortgage');
