@@ -256,6 +256,9 @@ function sameAsEngine(label, input, opt) {
   A('審査の順を書いている（全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除）', body().includes('全額免除 → 納付猶予 → 4分の3免除 → 半額免除 → 4分の1免除'));
   // 免除・納付猶予の年度（7月〜翌年6月）と学生納付特例の年度（4月〜翌年3月）は別。使う所得の年は同じ（施行規則 第77条・第77条の2・第77条の4）
   A('学生納付特例の年度（2026年4月〜2027年3月）と、同じ 2025 年の所得で審査されることを書いている（入力欄のそば・計算の前提）', body().includes('学生納付特例の令和8年度分は2026年4月〜2027年3月で、同じ2025年の所得で審査されます。') && body().includes('学生納付特例は令和8年度分（2026年4月〜2027年3月）で、どちらも2025年中の所得を使う。'));
+  // 「免除について」は控除の説明と見分けがつくよう、薄い色の枠にして頭を太字にする。ラベルは言葉の途中で折り返さない
+  A('「免除について」は枠（hint-box）で、頭が太字。枠の色は制度色のトークン', (() => { const h = $('periodHint'); const st = h.querySelector('strong'); return h.classList.contains('hint-box') && !!st && st.textContent === '免除について：' && /\.hint-box\{[^}]*var\(--tint\)[^}]*var\(--acc-soft\)/.test(html); })());
+  A('ラベルは言葉の途中で折り返さない（「（任意）」「扶養親族等の数」「社会保険料控除など」をひとまとまりにする）', (() => { const nb = (id) => { const e = d.querySelector(`label[for="${id}"] .nb`); return e ? e.textContent : ''; }; return nb('selfDed') === '（任意）' && nb('spouseDeps') === '扶養親族等の数' && nb('hhDeps') === '扶養親族等の数' && nb('spouseDed') === '社会保険料控除など' && nb('hhDed') === '社会保険料控除など' && /\.nb\{display:inline-block;\}/.test(html); })());
   // 世帯主の欄は「本人」「配偶者」を聞き直しているように見えないよう、だれが世帯主かを選ぶ形にする
   A('世帯主の選択肢は「本人か配偶者が世帯主」（既定）と「親など、別の人が世帯主」で、欄が出る条件を説明している', (() => { const o = [...$('householder').options].map((e) => e.textContent); return o[0] === '本人か配偶者が世帯主' && o[1] === '親など、別の人が世帯主' && $('householder').value === 'self' && $('householderHint').textContent.includes('世帯主が本人でも配偶者でもないときだけ'); })());
   // 期間の説明は入力の前に置くと長いので、② の枠の最後に「免除について」で始めて置く

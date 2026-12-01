@@ -31,6 +31,9 @@ __JSON_LD__
   .mode-title{margin:32px 0 12px;font-size:22px;font-weight:700;color:var(--acc);text-align:center;}
   label{display:block;font-size:14px;font-weight:700;margin:18px 0 7px;color:#111827;}
   .hint{font-size:12px;color:#6b7280;line-height:1.7;margin:-2px 0 6px;}
+  .hint-box{background:var(--tint);border-left:3px solid var(--acc-soft);border-radius:8px;padding:8px 10px;color:#374151;margin:12px 0 0;}
+  .hint-box strong{color:var(--acc);}
+  .nb{display:inline-block;}
   input[type="text"],select{width:100%;padding:14px 14px;font-size:17px;font-weight:500;border:2px solid #cbd5e1;border-radius:12px;background:#ffffff;color:#0f172a;box-sizing:border-box;}
   input::placeholder{color:#9ca3af;font-weight:400;}
   input:focus,select:focus{outline:none;border-color:var(--acc-soft);box-shadow:0 0 0 3px var(--acc-ring);}
@@ -151,7 +154,7 @@ __JSON_LD__
     <div class="hint" style="margin-top:8px;">本人が扶養している配偶者（所得<span data-db="fuyoLimit">58万円</span>以下）と親族の人数。16歳未満の子も数えます。いなければ空欄。</div>
     <div class="row2">
       <div>
-        <label for="selfDed">社会保険料控除など（任意）</label>
+        <label for="selfDed">社会保険料控除など<span class="nb">（任意）</span></label>
         <input id="selfDed" data-step="6a" type="text" inputmode="numeric" placeholder="例：0">
       </div>
       <div>
@@ -166,7 +169,7 @@ __JSON_LD__
       </div>
     </div>
     <div class="hint" id="selfDedHint" style="margin-top:8px;">前年分の社会保険料控除・小規模企業共済等掛金控除（iDeCo など）・医療費控除・雑損控除・配偶者特別控除・特定親族特別控除の合計。一部免除と学生納付特例の基準に足します。経費とは別のものなので、収入の種類で「所得」を選んだときも入れます。</div>
-    <div class="hint" id="periodHint" style="margin-top:8px;">免除について：令和8年度分（2026年7月〜2027年6月）の免除は、2025年1〜12月の所得で審査されます。学生納付特例の令和8年度分は2026年4月〜2027年3月で、同じ2025年の所得で審査されます。</div>
+    <div class="hint hint-box" id="periodHint"><strong>免除について：</strong>令和8年度分（2026年7月〜2027年6月）の免除は、2025年1〜12月の所得で審査されます。学生納付特例の令和8年度分は2026年4月〜2027年3月で、同じ2025年の所得で審査されます。</div>
   </div>
 
   <div class="fz-card">
@@ -193,11 +196,11 @@ __JSON_LD__
       </div>
       <div class="row2">
         <div>
-          <label for="spouseDeps">配偶者の扶養親族等の数</label>
+          <label for="spouseDeps">配偶者の<span class="nb">扶養親族等の数</span></label>
           <input id="spouseDeps" data-step="9a" type="text" inputmode="numeric" placeholder="例：0">
         </div>
         <div>
-          <label for="spouseDed">配偶者の社会保険料控除など</label>
+          <label for="spouseDed">配偶者の<span class="nb">社会保険料控除など</span></label>
           <input id="spouseDed" data-step="9b" type="text" inputmode="numeric" placeholder="例：0">
         </div>
       </div>
@@ -226,11 +229,11 @@ __JSON_LD__
       </div>
       <div class="row2">
         <div>
-          <label for="hhDeps">世帯主の扶養親族等の数</label>
+          <label for="hhDeps">世帯主の<span class="nb">扶養親族等の数</span></label>
           <input id="hhDeps" data-step="12a" type="text" inputmode="numeric" placeholder="例：0">
         </div>
         <div>
-          <label for="hhDed">世帯主の社会保険料控除など</label>
+          <label for="hhDed">世帯主の<span class="nb">社会保険料控除など</span></label>
           <input id="hhDed" data-step="12b" data-step-end type="text" inputmode="numeric" placeholder="例：0">
         </div>
       </div>
