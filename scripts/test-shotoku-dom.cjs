@@ -66,9 +66,18 @@ const num = s => Number(String(s).replace(/[^0-9]/g, ''));
   A('Enter: 1 → 2 → 3 → 4a → 4b', enter('salary') === 'otherIncome' && enter('otherIncome') === 'socialInsurance' && enter('socialInsurance') === 'ideco' && enter('ideco') === 'lifeIns');
   // 配偶者は横並びのラジオ（左「いる」を年齢で 2 段・右「いない」1 段）。ラジオは Enter 移動の対象外（共通 UI 規則 §2-6）
   const sp = [...d.querySelectorAll('input[type="radio"][name="spouse"]')];
-  A('配偶者はラジオ 3 つ（70歳未満・70歳以上・いない）。最初は「いない」。data-step を持たない', sp.map(r => r.value).join() === 'general,elderly,none' && picked('spouse') === 'none' && sp.every(r => !r.hasAttribute('data-step')) && !d.querySelector('select#spouse') && d.querySelector('[role="radiogroup"][aria-labelledby="spouseTitle"]') && d.getElementById('spouseTitle').textContent === '配偶者');
+  A('配偶者はラジオ 3 つ（70歳未満・70歳以上・いない）。最初はどれも選ばれていない。data-step を持たない', sp.map(r => r.value).join() === 'general,elderly,none' && picked('spouse') === '' && d.getElementById('spouseHint').textContent === '選ばないときは「いない」として計算します。' && sp.every(r => !r.hasAttribute('data-step')) && !d.querySelector('select#spouse') && d.querySelector('[role="radiogroup"][aria-labelledby="spouseTitle"]') && d.getElementById('spouseTitle').textContent === '配偶者');
   A('配偶者「いる」は左に 2 段、「いない」は右に 1 段（左の 1 段と同じ高さ）', d.getElementById('spouseNone').parentElement.classList.contains('choice-right') && !d.querySelector('.choice-tall') && d.getElementById('spouseGeneral').parentElement.classList.contains('choice-left') && d.getElementById('spouseElderly').parentElement.classList.contains('choice-left') && d.getElementById('spouseGeneral').parentElement.textContent.trim() === 'いる（70歳未満）' && d.getElementById('spouseElderly').parentElement.textContent.trim() === 'いる（70歳以上）' && d.querySelectorAll('.choice-grid .choice-sub').length === 2);
-  A('配偶者「いない」: 給与収入の欄は出ない', d.getElementById('spouseBox').style.display === 'none');
+  A('配偶者が未選択: 給与収入の欄は出ない', d.getElementById('spouseBox').style.display === 'none');
+  // 未選択のまま計算しても、配偶者控除は入らない（「いない」を選んだときと同じ税額）
+  set('salary', '6000000'); set('socialInsurance', '900000'); await w.calcShotoku(); await wait(10);
+  const taxUnselected = bigAmount(), resUnselected = res();
+  sel('spouse', 'none'); await w.calcShotoku(); await wait(10);
+  A('配偶者が未選択: 「いない」と同じ税額で、配偶者控除の行が出ない', taxUnselected !== null && taxUnselected === bigAmount() && !/配偶者(特別)?控除/.test(resUnselected.split('計算の前提')[0].replace(/配偶者控除、|配偶者特別控除を自動判定/g, '')));
+  sel('spouse', 'general'); set('spouseSalary', '0'); await w.calcShotoku(); await wait(10);
+  A('配偶者「いる」を選ぶと配偶者控除が入り、税額が下がる', bigAmount() < taxUnselected);
+  d.querySelectorAll('input[type="radio"][name="spouse"]').forEach(r => { r.checked = false; }); d.getElementById('spouseNone').dispatchEvent(new w.Event('change', { bubbles: true })); clear();
+  A('配偶者が未選択に戻る: 給与収入の欄は出ない', picked('spouse') === '' && d.getElementById('spouseBox').style.display === 'none');
   A('Enter: 4b → 5a → 5b → 8a（配偶者なしなので 7 を飛ばす）', enter('lifeIns') === 'quakeIns' && enter('quakeIns') === 'medical' && enter('medical') === 'depGeneral');
   sel('spouse', 'general');
   A('配偶者「いる」を選ぶと給与収入の欄が出る', d.getElementById('spouseBox').style.display === '');
