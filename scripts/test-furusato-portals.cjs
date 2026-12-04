@@ -6,13 +6,16 @@
  *   1. 枠は 1 ページに 1 つ。計算ページでは結果（#result）より後ろに置く（計算が先、申込みが後）
  *   2. リンクは enabled のポータル全件で、並びは kana の五十音順
  *   3. 成果報酬リンク（rel に sponsored）が 1 件でもあれば見出しに「広告」。無ければ見出しに「広告」を付けない
- *   4. すべて target=_blank・rel に noopener。href は https の公式トップのみ（クエリ・フラグメント・5 桁以上の数字を含まない＝計算値を載せない）
+ *   4. すべて target=_blank・rel に noopener。報酬なしのリンクの href は https の公式トップのみ（クエリ・フラグメント・5 桁以上の数字を含まない＝計算値を載せない）。
+ *      成果報酬リンクの href は広告主・ASP が発行した固定の URL で、データの値と一致する（ページ側で何も足さない）
  *   5. 枠の文中に禁止語（返礼品・還元率・お得・人気・おすすめ・ランキング 等）が無い
  *   6. 枠の data-calc-type は、そのページの calculate イベントの calc_type と同じ
  *   7. 6 ページ・トップとも、フッターに /about/ への導線がある
  *   8. /about/ ページ: canonical・Google アナリティクスの説明・広告の方針・運営者・お問い合わせ先、sitemap に /about/
  *   9. 運営者シグナル: /about/ に noindex が無く Organization JSON-LD がある。kokuho トップに description・canonical・publisher 参照・運営者フッター
  *  10. 全テンプレートの生成物（各 1 ページ）: JSON-LD の主ノードが publisher で Organization の @id を参照し、Organization 本体が 1 つ。フッターに運営者行と自サイトを除いた関連サイト行
+ *  11. 成果報酬リンクに切り替えた状態（JSON の program を none 以外にした状態）を、見本データで組み立てて検査する。
+ *      見出しに「広告」・該当リンクだけ rel=sponsored・説明文と /about/ が「アフィリエイト広告」に切り替わる・書かないと決めている語が無い
  *
  * 実行: 6 ページ＋about＋index を生成してから node scripts/test-furusato-portals.cjs
  */
@@ -55,7 +58,8 @@ for (const [file, calcType, hasResult] of PAGES) {
   const title = (box.querySelector('.pb-title') || {}).textContent || '';
   A(`${file}: 成果報酬リンクがあれば見出しに「広告」、無ければ付けない（今: ${sponsored.length} 件）`, sponsored.length > 0 ? title.includes('広告') : !title.includes('広告'));
   A(`${file}: 全リンクが target=_blank・rel noopener`, links.every((a) => a.getAttribute('target') === '_blank' && /\bnoopener\b/.test(a.getAttribute('rel') || '')));
-  A(`${file}: href は https の公式トップのみ（クエリ・5 桁以上の数字なし）`, links.every((a) => /^https:\/\/[^\s?#]+\/?$/.test(a.getAttribute('href')) && !/\d{5,}/.test(a.getAttribute('href'))));
+  A(`${file}: 報酬なしのリンクの href は https の公式トップのみ（クエリ・5 桁以上の数字なし）`, links.filter((a) => !sponsored.includes(a)).every((a) => /^https:\/\/[^\s?#]+\/?$/.test(a.getAttribute('href')) && !/\d{5,}/.test(a.getAttribute('href'))));
+  A(`${file}: rel=sponsored が付くのは program が none 以外のポータルだけ`, links.every((a) => sponsored.includes(a) === (enabled.find((p) => p.id === a.getAttribute('data-portal')).program !== 'none')));
   A(`${file}: データの URL と一致`, links.every((a) => enabled.find((p) => p.id === a.getAttribute('data-portal') && p.url === a.getAttribute('href'))));
   const text = box.textContent.replace(/\s+/g, '');
   const hit = forbidden.filter((wd) => text.includes(wd));
@@ -172,5 +176,67 @@ for (const [file, calcType, hasResult] of PAGES) {
   }
 }
 
-console.log(`\n結果: ${pass} passed, ${fail} failed`);
-process.exit(fail ? 1 : 0);
+// 11. 成果報酬リンクに切り替えた状態を、見本データで検査する（本番のデータは変えない。URL は架空の example ドメイン）
+(async () => {
+  const lib = await import('./lib/furusato-portals.js');
+  const clone = () => JSON.parse(JSON.stringify(db));
+  const throws = (fn) => { try { fn(); return false; } catch (e) { return true; } };
+  const AD_URL = 'https://ad.example.com/click?id=SAMPLE&to=https%3A%2F%2Fwww.example.jp%2F%3Futm_source%3Dsample';
+  const boxOf = (data) => new JSDOM(lib.renderPortalBox('furusato-simple', data)).window.document.querySelector('section.portal-box');
+  const ngWords = [...forbidden, ...lib.EXTRA_FORBIDDEN_WORDS];
+  const hits = (t) => ngWords.filter((wd) => t.includes(wd));
+
+  // (a) 今のデータ（全件 none）
+  {
+    const box = boxOf(clone());
+    const t = box.textContent.replace(/\s+/g, '');
+    A('見本(a) 全件 none: 見出しに「広告」が無く、rel=sponsored が 0 件', !box.querySelector('.pb-title').textContent.includes('広告') && box.querySelectorAll('a[rel~="sponsored"]').length === 0);
+    A('見本(a) 全件 none: 書かないと決めている語が無い', hits(t).length === 0);
+    A('見本(a) 全件 none: /about/ は「成果報酬型のリンクや広告枠はありません」、改定行は足さない', lib.renderAdPolicyItems(clone()).includes('成果報酬型（アフィリエイト）のリンクや広告枠はありません') && lib.renderAdRevisionItem(clone()) === '');
+  }
+  // (b) 1 件だけ成果報酬（ほかは報酬なし）
+  {
+    const data = clone(); data.meta.sponsoredSince = '2027-01-15';
+    const first = data.portals.find((p) => p.enabled !== false); first.program = 'a8'; first.url = AD_URL;
+    const box = boxOf(data);
+    const t = box.textContent.replace(/\s+/g, '');
+    const sp = [...box.querySelectorAll('a[rel~="sponsored"]')];
+    A('見本(b) 1 件が成果報酬: 見出しが「寄附の申込み先（広告）」', box.querySelector('.pb-title').textContent === '寄附の申込み先（広告）');
+    A('見本(b) 1 件が成果報酬: rel=sponsored は該当の 1 件だけ・href はデータの URL そのまま', sp.length === 1 && sp[0].getAttribute('data-portal') === first.id && sp[0].getAttribute('href') === AD_URL && sp[0].getAttribute('rel') === 'sponsored noopener');
+    A('見本(b) 1 件が成果報酬: ほかのリンクは rel=noopener のまま', [...box.querySelectorAll('a[data-portal]')].filter((a) => !sp.includes(a)).every((a) => a.getAttribute('rel') === 'noopener'));
+    A('見本(b) 1 件が成果報酬: 説明文がどのリンクが広告かを名指しし、ほかは報酬なしと書く', t.includes(`上のリンクのうち${first.name}はアフィリエイト広告（成果報酬型）`) && t.includes('ほかは各社の公式ページで、報酬は入りません'));
+    A('見本(b) 1 件が成果報酬: 並びは五十音順のまま（報酬で並べ替えない）', [...box.querySelectorAll('a[data-portal]')].map((a) => a.getAttribute('data-portal')).join(',') === enabled.map((p) => p.id).join(','));
+    A('見本(b) 1 件が成果報酬: 「寄附先（自治体）を勧めるものではありません」と「リンク先に送られません」が残る', t.includes('寄附先（自治体）を勧めるものではありません') && t.includes('入力した金額や計算結果はリンク先に送られません'));
+    A(`見本(b) 1 件が成果報酬: 書かないと決めている語が無い${hits(t).length ? '（検出: ' + hits(t).join('・') + '）' : ''}`, hits(t).length === 0);
+    const pol = lib.renderAdPolicyItems(data);
+    A('見本(b) 1 件が成果報酬: /about/ が「アフィリエイト広告（成果報酬型）を利用しています」に切り替わり、「ありません」が消える', pol.includes('このサイトはアフィリエイト広告（成果報酬型）を利用しています') && !pol.includes('広告枠はありません') && pol.includes('「広告」と明記') && pol.includes(first.name));
+    A('見本(b) 1 件が成果報酬: /about/ の改定欄に掲載開始日の行', lib.renderAdRevisionItem(data).includes('2027年1月15日'));
+  }
+  // (c) 承認済みで URL はまだ公式トップのまま（program だけ変えた状態）でも「広告」表記になる
+  {
+    const data = clone(); data.meta.sponsoredSince = '2027-01-15';
+    data.portals.find((p) => p.enabled !== false).program = 'a8';
+    const box = boxOf(data);
+    A('見本(c) program だけ変えた状態: 見出しに「広告」・rel=sponsored 1 件', box.querySelector('.pb-title').textContent.includes('広告') && box.querySelectorAll('a[rel~="sponsored"]').length === 1);
+  }
+  // (d) 全件が成果報酬
+  {
+    const data = clone(); data.meta.sponsoredSince = '2027-01-15';
+    data.portals.forEach((p) => { p.program = 'a8'; p.url = AD_URL; });
+    const t = boxOf(data).textContent.replace(/\s+/g, '');
+    A('見本(d) 全件が成果報酬: 説明文が「上のリンクはアフィリエイト広告（成果報酬型）」', t.includes('上のリンクはアフィリエイト広告（成果報酬型）で') && !t.includes('報酬は入りません'));
+  }
+  // (e) データの誤りは生成で止まる
+  {
+    const noDate = clone(); noDate.portals[0].program = 'a8';
+    A('見本(e) 成果報酬リンクがあるのに meta.sponsoredSince が無いと生成が止まる', throws(() => lib.loadPortals(noDate)));
+    const q = clone(); q.portals[0].url = q.portals[0].url + '?x=1';
+    A('見本(e) 報酬なし（program=none）の URL にクエリがあると生成が止まる', throws(() => lib.loadPortals(q)));
+    const frag = clone(); frag.meta.sponsoredSince = '2027-01-15'; frag.portals[0].program = 'a8'; frag.portals[0].url = 'https://ad.example.com/x#y';
+    const http = clone(); http.meta.sponsoredSince = '2027-01-15'; http.portals[0].program = 'a8'; http.portals[0].url = 'http://ad.example.com/x';
+    A('見本(e) 成果報酬リンクでも http・フラグメントつきは生成が止まる', throws(() => lib.loadPortals(frag)) && throws(() => lib.loadPortals(http)));
+  }
+
+  console.log(`\n結果: ${pass} passed, ${fail} failed`);
+  process.exit(fail ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
