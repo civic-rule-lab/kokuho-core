@@ -1098,7 +1098,7 @@ const PROVENANCE_HOST_EXTRA = new Set([
   "www.kagoshima-kouiki.jp",     // 鹿児島県後期高齢者医療広域連合 — 〒890-0064
   "www.kouiki-hyogo.jp",         // 兵庫県後期高齢者医療広域連合 — 〒650-0021
   "www.aomori-kouikirengou.jp",  // 青森県後期高齢者医療広域連合 — 〒030-0801・法人番号 5000020028801
-  "ssl.nara-kouiki.jp",          // 奈良県後期高齢者医療広域連合 — 〒634-0061
+  "www.nara-kouiki.jp",          // 奈良県後期高齢者医療広域連合 — 〒634-0061。2026-12-07 ssl. から www. へ置換（オーナー判断）: ssl. の https が自己署名証明書を返し、http は nara-kouiki.jp へ 301 するため。whois 登録者＝同広域連合・奈良市公式（city.nara.lg.jp/soshiki/38/204494.html）からリンクあり
   "www.yamagata-kouiki.jp",      // 山形県後期高齢者医療広域連合 — 〒991-0041
   "www.shizuoka-ki.jp",          // 静岡県後期高齢者医療広域連合 — 〒420-0851
   "www.gunma-kouiki.jp",         // 群馬県後期高齢者医療広域連合 — 〒371-0854

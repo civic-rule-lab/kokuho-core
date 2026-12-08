@@ -21,7 +21,7 @@ export const STATUS = "verified";
 
 export const SOURCE = {
   rates:  { url: "https://www.mhlw.go.jp/content/12403500/001689077.pdf", title: "厚生労働省 後期高齢者医療制度の令和8・9年度の保険料率について", retrievedAt: "2026-06-28" },
-  kansho: { url: "https://ssl.nara-kouiki.jp/seido_hokenryou2.html", note: "所得割独自軽減なし・県内均一(公式広域連合ページで裏取り＝軽減は全国一律7.2割/5割/2割＋被扶養者2年5割のみ)(広域連合一次ページ直読不可・奈良市公式で裏取り)", confidence: 0.85, retrievedAt: "2026-06-28" },
+  kansho: { url: "https://www.nara-kouiki.jp/seido_hokenryou2.html", note: "所得割独自軽減なし・県内均一(公式広域連合ページで裏取り＝軽減は全国一律7.2割/5割/2割＋被扶養者2年5割のみ)(広域連合一次ページ直読不可・奈良市公式で裏取り)", confidence: 0.85, retrievedAt: "2026-06-28" },
 };
 
 // 県ごとに変わる料率（医療分・子ども分）と、広域連合独自の所得割軽減。
