@@ -210,6 +210,83 @@ kawaguchiCases.push(
   { name: '川口:6/8補正なし（中核市）48,600→第5階層=12500', muni: kawaguchi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 12500, level: 5 } },
 );
 
+// --- 実自治体: 船橋市(12204) 船橋市保育料表（保育所等） 3歳未満児 ---
+// 中核市（6/8補正なし）。C1=均等割のみ課税 7,800（maxShotokuwari:0）。第2子=表の「第2子（半額保育料）」の実額・第3子以降 0。
+// 生計を一にしている子を年長の順に数える（在籍・年齢・所得を問わない＝household-all）。
+// ひとり親世帯等=C1〜D2-1(77,101未満)は枠内の額・第2子以降 0。77,101以上は通常の額。
+// 「第2子（半額保育料の特例）」（世帯の月額 70,000円まで）はデータに入れていない。
+// 期待値は市の PDF の表から直接読んだ額（データファイルからは写していない）。
+// 出典: https://www.city.funabashi.lg.jp/kodomo/hoiku/002/hoikuryouhyou_d/fil/hyoujunhoikuryou.pdf (2026-12-10 取得)
+const funabashi = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/funabashi/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]
+const FUNABASHI_TABLE = [
+  [0, 3, 7800, 7660, 3900, 3830, 3770, 3770],
+  [20000, 4, 8950, 8790, 4470, 4390, 4320, 4320],
+  [40000, 5, 10100, 9920, 5050, 4960, 4480, 4480],
+  [50000, 6, 15000, 14740, 7500, 7370, 4480, 4480],
+  [60000, 7, 15000, 14740, 7500, 7370, 4480, 4480],
+  [75000, 8, 20100, 19750, 10050, 9870, 6000, 6000],
+  [80000, 9, 20100, 19750, 10050, 9870, null, null],
+  [100000, 10, 25000, 24570, 12500, 12280, null, null],
+  [120000, 11, 29000, 28500, 14500, 14250, null, null],
+  [140000, 12, 33000, 32430, 16500, 16210, null, null],
+  [160000, 13, 37000, 36370, 18500, 18180, null, null],
+  [180000, 14, 42700, 41970, 21350, 20980, null, null],
+  [220000, 15, 46700, 45900, 23350, 22950, null, null],
+  [250000, 16, 50800, 49930, 25400, 24960, null, null],
+  [280000, 17, 54900, 53960, 27450, 26980, null, null],
+  [320000, 18, 57500, 56520, 28750, 28260, null, null],
+  [400000, 19, 60000, 58980, 30000, 29490, null, null],
+];
+const funabashiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of FUNABASHI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  funabashiCases.push({ name: `船橋:所得割${idx} 第1子 標準=${std}`, muni: funabashi, input: { ...f }, expected: { monthly: std, level } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 第1子 短時間=${sh}`, muni: funabashi, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 第2子 標準=${c2std}`, muni: funabashi, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 第2子 短時間=${c2sh}`, muni: funabashi, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 第3子=0`, muni: funabashi, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: funabashi, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  funabashiCases.push({ name: `船橋:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: funabashi, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    funabashiCases.push({ name: `船橋:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: funabashi, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    funabashiCases.push({ name: `船橋:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: funabashi, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    funabashiCases.push({ name: `船橋:ひとり親等 所得割${idx} 第2子=0`, muni: funabashi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    funabashiCases.push({ name: `船橋:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: funabashi, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    funabashiCases.push({ name: `船橋:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: funabashi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+funabashiCases.push(
+  { name: '船橋:生活保護世帯等=0', muni: funabashi, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '船橋:非課税世帯=0', muni: funabashi, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '船橋:境界 所得割1→C2=8950', muni: funabashi, input: { father: { shotokuwari: 1 } }, expected: { monthly: 8950, level: 4 } },
+  { name: '船橋:境界 24,299→C2=8950', muni: funabashi, input: { father: { shotokuwari: 24299 } }, expected: { monthly: 8950, level: 4 } },
+  { name: '船橋:境界 24,300→C3=10100', muni: funabashi, input: { father: { shotokuwari: 24300 } }, expected: { monthly: 10100, level: 5 } },
+  { name: '船橋:境界 48,600→D1-1=15000', muni: funabashi, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 15000, level: 6 } },
+  { name: '船橋:境界 57,700→D1-2=15000', muni: funabashi, input: { father: { shotokuwari: 57700 } }, expected: { monthly: 15000, level: 7 } },
+  { name: '船橋:境界 72,799→D1-2=15000', muni: funabashi, input: { father: { shotokuwari: 72799 } }, expected: { monthly: 15000, level: 7 } },
+  { name: '船橋:境界 72,800→D2-1=20100', muni: funabashi, input: { father: { shotokuwari: 72800 } }, expected: { monthly: 20100, level: 8 } },
+  { name: '船橋:ひとり親等 境界 77,100→枠内 6000', muni: funabashi, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 6000, level: 8 } },
+  { name: '船橋:ひとり親等 境界 77,101→通常 20100', muni: funabashi, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 20100, level: 9 } },
+  { name: '船橋:境界 96,999→D2-2=20100', muni: funabashi, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 20100, level: 9 } },
+  { name: '船橋:境界 97,000→D3=25000', muni: funabashi, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 25000, level: 10 } },
+  { name: '船橋:境界 115,000→D4=29000', muni: funabashi, input: { father: { shotokuwari: 115000 } }, expected: { monthly: 29000, level: 11 } },
+  { name: '船橋:境界 133,000→D5=33000', muni: funabashi, input: { father: { shotokuwari: 133000 } }, expected: { monthly: 33000, level: 12 } },
+  { name: '船橋:境界 151,000→D6=37000', muni: funabashi, input: { father: { shotokuwari: 151000 } }, expected: { monthly: 37000, level: 13 } },
+  { name: '船橋:境界 169,000→D7=42700', muni: funabashi, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 42700, level: 14 } },
+  { name: '船橋:境界 202,000→D8=46700', muni: funabashi, input: { father: { shotokuwari: 202000 } }, expected: { monthly: 46700, level: 15 } },
+  { name: '船橋:境界 235,000→D9=50800', muni: funabashi, input: { father: { shotokuwari: 235000 } }, expected: { monthly: 50800, level: 16 } },
+  { name: '船橋:境界 268,000→D10=54900', muni: funabashi, input: { father: { shotokuwari: 268000 } }, expected: { monthly: 54900, level: 17 } },
+  { name: '船橋:境界 301,000→D11=57500', muni: funabashi, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 57500, level: 18 } },
+  { name: '船橋:境界 348,999→D11=57500', muni: funabashi, input: { father: { shotokuwari: 348999 } }, expected: { monthly: 57500, level: 18 } },
+  { name: '船橋:境界 349,000→D12=60000', muni: funabashi, input: { father: { shotokuwari: 349000 } }, expected: { monthly: 60000, level: 19 } },
+  { name: '船橋:父母の合算 90,000+90,000=180,000→D7=42700', muni: funabashi, input: { father: { shotokuwari: 90000 }, mother: { shotokuwari: 90000 } }, expected: { monthly: 42700, level: 14 } },
+  { name: '船橋:ひとり親等 77,101未満・在園していない年上の子1人→第2子 0', muni: funabashi, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '船橋:6/8補正なし（中核市）48,600→D1-1=15000', muni: funabashi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 15000, level: 6 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -600,6 +677,7 @@ const CASES = [
     input: { hikazei: true, childOrder: 2, olderSiblingNotEnrolled: true }, expected: { monthly: 0, level: 2 } },
   ...chigasakiCases,
   ...kawaguchiCases,
+  ...funabashiCases,
 ];
 
 function main() {
