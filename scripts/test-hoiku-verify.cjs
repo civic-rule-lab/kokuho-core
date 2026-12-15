@@ -140,6 +140,76 @@ chigasakiCases.push(
   { name: '茅ヶ崎:6/8補正なし（一般市）48,600→D2=12000', muni: chigasaki, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 12000, level: 5 } },
 );
 
+// --- 実自治体: 川口市(11203) 川口市利用者負担（保育料）徴収基準表 0〜2歳児クラス ---
+// 中核市（6/8補正なし）。第3階層=均等割のみ課税 6,000（maxShotokuwari:0）。上から2番目=半額・上から3番目以降 0。
+// 母子（父子）世帯等=第3〜第6階層(77,101未満)は 2,000 / 1,900・上から2番目以降 0。77,101以上は通常の額。
+// 第6階層(58,700以上97,000未満)は 77,101 で 2 段に分けてある（level 6・7。金額は同じ）。
+// 期待値は市の PDF の表から直接読んだ額（データファイルからは写していない）。
+// 出典: https://www.city.kawaguchi.lg.jp/material/files/group/79/tyousyuukijunnhyou_R4.pdf (2026-12-09 取得)
+//       「保育施設利用のご案内」(R8hoikushisetsuriyounogoannnai.pdf) 38ページの保育料徴収基準表と同額
+const kawaguchi = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/kawaguchi/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, 階層 level, 標準時間, 短時間, 母子（父子）世帯等の枠内か]（表の各行の範囲内の 1 点）
+const KAWAGUCHI_TABLE = [
+  [0, 3, 6000, 5800, true],
+  [30000, 4, 9000, 8800, true],
+  [50000, 5, 12500, 12200, true],
+  [70000, 6, 19500, 19100, true],
+  [90000, 7, 19500, 19100, false],
+  [100000, 8, 33000, 32400, false],
+  [150000, 9, 44000, 43200, false],
+  [200000, 10, 54000, 53000, false],
+  [230000, 11, 57000, 56000, false],
+  [280000, 12, 60000, 58900, false],
+  [330000, 13, 63000, 61900, false],
+  [380000, 14, 66000, 64800, false],
+  [500000, 15, 69000, 67800, false],
+];
+const kawaguchiCases = [];
+for (const [idx, level, std, sh, boshi] of KAWAGUCHI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  kawaguchiCases.push({ name: `川口:所得割${idx} 第1子 標準=${std}`, muni: kawaguchi, input: { ...f }, expected: { monthly: std, level } });
+  kawaguchiCases.push({ name: `川口:所得割${idx} 第1子 短時間=${sh}`, muni: kawaguchi, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  kawaguchiCases.push({ name: `川口:所得割${idx} 第2子 標準=半額${std / 2}`, muni: kawaguchi, input: { ...f, childOrder: 2 }, expected: { monthly: std / 2 } });
+  kawaguchiCases.push({ name: `川口:所得割${idx} 第2子 短時間=半額${sh / 2}`, muni: kawaguchi, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: sh / 2 } });
+  kawaguchiCases.push({ name: `川口:所得割${idx} 第3子=0`, muni: kawaguchi, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (boshi) {
+    kawaguchiCases.push({ name: `川口:母子世帯等 所得割${idx} 第1子 標準=2000`, muni: kawaguchi, input: { ...f, hitorioya: true }, expected: { monthly: 2000, level } });
+    kawaguchiCases.push({ name: `川口:母子世帯等 所得割${idx} 第1子 短時間=1900`, muni: kawaguchi, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: 1900, level } });
+    kawaguchiCases.push({ name: `川口:母子世帯等 所得割${idx} 第2子=0`, muni: kawaguchi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    kawaguchiCases.push({ name: `川口:母子世帯等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: kawaguchi, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    kawaguchiCases.push({ name: `川口:母子世帯等 所得割${idx}(77,101以上) 第2子=半額${std / 2}`, muni: kawaguchi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: std / 2 } });
+  }
+}
+kawaguchiCases.push(
+  { name: '川口:生活保護受給世帯=0', muni: kawaguchi, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '川口:非課税世帯=0', muni: kawaguchi, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '川口:境界 所得割1→第4階層=9000', muni: kawaguchi, input: { father: { shotokuwari: 1 } }, expected: { monthly: 9000, level: 4 } },
+  { name: '川口:境界 48,599→第4階層=9000', muni: kawaguchi, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 9000, level: 4 } },
+  { name: '川口:境界 48,600→第5階層=12500', muni: kawaguchi, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 12500, level: 5 } },
+  { name: '川口:境界 58,699→第5階層=12500', muni: kawaguchi, input: { father: { shotokuwari: 58699 } }, expected: { monthly: 12500, level: 5 } },
+  { name: '川口:境界 58,700→第6階層=19500', muni: kawaguchi, input: { father: { shotokuwari: 58700 } }, expected: { monthly: 19500, level: 6 } },
+  { name: '川口:母子世帯等 境界 77,100→枠内 2000', muni: kawaguchi, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 2000, level: 6 } },
+  { name: '川口:母子世帯等 境界 77,101→通常 19500', muni: kawaguchi, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 19500, level: 7 } },
+  { name: '川口:境界 96,999→第6階層=19500', muni: kawaguchi, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 19500, level: 7 } },
+  { name: '川口:境界 97,000→第7階層=33000', muni: kawaguchi, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33000, level: 8 } },
+  { name: '川口:境界 131,299→第7階層=33000', muni: kawaguchi, input: { father: { shotokuwari: 131299 } }, expected: { monthly: 33000, level: 8 } },
+  { name: '川口:境界 131,300→第8階層=44000', muni: kawaguchi, input: { father: { shotokuwari: 131300 } }, expected: { monthly: 44000, level: 9 } },
+  { name: '川口:境界 169,000→第9階層=54000', muni: kawaguchi, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 54000, level: 10 } },
+  { name: '川口:境界 213,000→第10階層=57000', muni: kawaguchi, input: { father: { shotokuwari: 213000 } }, expected: { monthly: 57000, level: 11 } },
+  { name: '川口:境界 257,000→第11階層=60000', muni: kawaguchi, input: { father: { shotokuwari: 257000 } }, expected: { monthly: 60000, level: 12 } },
+  { name: '川口:境界 301,000→第12階層=63000', muni: kawaguchi, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 63000, level: 13 } },
+  { name: '川口:境界 349,000→第13階層=66000', muni: kawaguchi, input: { father: { shotokuwari: 349000 } }, expected: { monthly: 66000, level: 14 } },
+  { name: '川口:境界 396,999→第13階層=66000', muni: kawaguchi, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 66000, level: 14 } },
+  { name: '川口:境界 397,000→第14階層=69000', muni: kawaguchi, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 69000, level: 15 } },
+  { name: '川口:父母の合算 50,000+50,000=100,000→第7階層=33000', muni: kawaguchi, input: { father: { shotokuwari: 50000 }, mother: { shotokuwari: 50000 } }, expected: { monthly: 33000, level: 8 } },
+  { name: '川口:57,700未満は在園していない年上の子も数える（50,000・1人）→上から2番目 6250', muni: kawaguchi, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 1 }, expected: { monthly: 6250 } },
+  { name: '川口:57,700以上は在園していない年上の子を数えない（58,000・1人）→一番上 12500', muni: kawaguchi, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 12500 } },
+  { name: '川口:母子世帯等 77,101未満は在園していない年上の子も数える（70,000・1人）→上から2番目 0', muni: kawaguchi, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '川口:6/8補正なし（中核市）48,600→第5階層=12500', muni: kawaguchi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 12500, level: 5 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -529,6 +599,7 @@ const CASES = [
   { name: '新潟:表② 非課税+フラグ=0', muni: niigata,
     input: { hikazei: true, childOrder: 2, olderSiblingNotEnrolled: true }, expected: { monthly: 0, level: 2 } },
   ...chigasakiCases,
+  ...kawaguchiCases,
 ];
 
 function main() {
