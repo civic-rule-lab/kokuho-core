@@ -356,6 +356,63 @@ himejiCases.push(
   { name: '姫路:6/8補正なし（中核市）48,600→19600', muni: himeji, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 19600, level: 4 } },
 );
 
+// --- 実自治体: 岐阜市(21201) 保育料金表（0〜2歳児クラス） ---
+// 中核市（6/8補正なし）。均等割のみ課税の段は無く、所得割額 48,600円未満の第3階層（14,900）に入る。2番目=半額・3番目以降 0。
+// ひとり親世帯等の認定世帯=第3階層と第4階層(77,100円以下)は 5,000・2番目以降 0。
+// 第4階層(48,600以上97,000未満)は 77,101 で 2 段に分けてある（level 4・5。金額は同じ）。
+// 期待値は市の保育料金表 PDF から直接読んだ額（データファイルは条例の別表から作っており、写していない）。
+// 出典: https://www.city.gifu.lg.jp/_res/projects/default_project/_page_/001/003/706/hoikuryoukinnhyou.pdf (2026-12-10 取得)
+const gifu = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/gifu/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const GIFU_TABLE = [
+  [0, 3, 14900, 14700, 7450, 7350, 5000, 5000],
+  [30000, 3, 14900, 14700, 7450, 7350, 5000, 5000],
+  [60000, 4, 23000, 22700, 11500, 11350, 5000, 5000],
+  [90000, 5, 23000, 22700, 11500, 11350, null, null],
+  [120000, 6, 32000, 31600, 16000, 15800, null, null],
+  [200000, 7, 48000, 47300, 24000, 23650, null, null],
+  [350000, 8, 53300, 52500, 26650, 26250, null, null],
+  [500000, 9, 62000, 61000, 31000, 30500, null, null],
+];
+const gifuCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of GIFU_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  gifuCases.push({ name: `岐阜:所得割${idx} 第1子 標準=${std}`, muni: gifu, input: { ...f }, expected: { monthly: std, level } });
+  gifuCases.push({ name: `岐阜:所得割${idx} 第1子 短時間=${sh}`, muni: gifu, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  gifuCases.push({ name: `岐阜:所得割${idx} 第2子 標準=${c2std}`, muni: gifu, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  gifuCases.push({ name: `岐阜:所得割${idx} 第2子 短時間=${c2sh}`, muni: gifu, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  gifuCases.push({ name: `岐阜:所得割${idx} 第3子=0`, muni: gifu, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    gifuCases.push({ name: `岐阜:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: gifu, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    gifuCases.push({ name: `岐阜:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: gifu, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    gifuCases.push({ name: `岐阜:ひとり親等 所得割${idx} 第2子=0`, muni: gifu, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    gifuCases.push({ name: `岐阜:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: gifu, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    gifuCases.push({ name: `岐阜:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: gifu, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+gifuCases.push(
+  { name: '岐阜:生活保護世帯等=0', muni: gifu, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '岐阜:非課税世帯=0', muni: gifu, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '岐阜:境界 48,599→第3階層=14900', muni: gifu, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 14900, level: 3 } },
+  { name: '岐阜:境界 48,600→第4階層=23000', muni: gifu, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 23000, level: 4 } },
+  { name: '岐阜:ひとり親等 境界 77,100→5000', muni: gifu, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 5000, level: 4 } },
+  { name: '岐阜:ひとり親等 境界 77,101→通常 23000', muni: gifu, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 23000, level: 5 } },
+  { name: '岐阜:境界 96,999→第4階層=23000', muni: gifu, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 23000, level: 5 } },
+  { name: '岐阜:境界 97,000→第5階層=32000', muni: gifu, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 32000, level: 6 } },
+  { name: '岐阜:境界 168,999→第5階層=32000', muni: gifu, input: { father: { shotokuwari: 168999 } }, expected: { monthly: 32000, level: 6 } },
+  { name: '岐阜:境界 169,000→第6階層=48000', muni: gifu, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 48000, level: 7 } },
+  { name: '岐阜:境界 301,000→第7階層=53300', muni: gifu, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 53300, level: 8 } },
+  { name: '岐阜:境界 396,999→第7階層=53300', muni: gifu, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 53300, level: 8 } },
+  { name: '岐阜:境界 397,000→第8階層=62000', muni: gifu, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 62000, level: 9 } },
+  { name: '岐阜:父母の合算 170,000+50,000=220,000→第6階層=48000（市の試算例）', muni: gifu, input: { father: { shotokuwari: 170000 }, mother: { shotokuwari: 50000 } }, expected: { monthly: 48000, level: 7 } },
+  { name: '岐阜:57,700未満は在園していない年上の子も数える（50,000・1人）→2番目 11500', muni: gifu, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 1 }, expected: { monthly: 11500 } },
+  { name: '岐阜:57,700以上は在園していない年上の子を数えない（58,000・1人）→1番目 23000', muni: gifu, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 23000 } },
+  { name: '岐阜:ひとり親等 77,101未満は在園していない年上の子も数える（70,000・1人）→2番目 0', muni: gifu, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '岐阜:6/8補正なし（中核市）48,600→第4階層=23000', muni: gifu, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 23000, level: 4 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -748,6 +805,7 @@ const CASES = [
   ...kawaguchiCases,
   ...funabashiCases,
   ...himejiCases,
+  ...gifuCases,
 ];
 
 function main() {
