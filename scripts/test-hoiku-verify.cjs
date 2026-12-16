@@ -478,6 +478,69 @@ matsuyamaCases.push(
   { name: '松山:6/8補正なし（中核市）56,000→C3=21000', muni: matsuyama, input: { father: { shotokuwari: 56000 }, isSeireiNotice: true }, expected: { monthly: 21000, level: 5 } },
 );
 
+// --- 実自治体: 鹿児島市(46201) 令和8年度 保育所等保育料表（0〜2歳児クラス） ---
+// 中核市（6/8補正なし）。C1=均等割のみ課税世帯 11,300（maxShotokuwari:0）。第2子=表の「第2子」の実額・第3子以降 0。
+// ひとり親世帯及び障害者を有する世帯=CB1〜DB2(77,101未満)は表の額・第2子 0。77,101以上は D2 以上の通常の額。
+// D2(67,000以上103,000未満)は 77,101 で 2 段に分けてある（level 6・7。金額は同じ）。
+// 期待値は利用申込案内の表から直接読んだ額（データファイルからは写していない）。
+// 出典: https://www.city.kagoshima.lg.jp/kosodate/hoiku/kosodate/kosodate/hoikusho/hoikusho/h30hoiku/documents/riyoumousikomiannai2.pdf (2026-12-10 取得)
+const kagoshima = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/kagoshima/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const KAGOSHIMA_TABLE = [
+  [0, 3, 11300, 11100, 5600, 5500, 5100, 5000],
+  [30000, 4, 14500, 14200, 7200, 7100, 6700, 6600],
+  [50000, 5, 19200, 18800, 9600, 9400, 9000, 9000],
+  [70000, 6, 27100, 26600, 13500, 13300, 9000, 9000],
+  [90000, 7, 27100, 26600, 13500, 13300, null, null],
+  [120000, 8, 35500, 34800, 17700, 17400, null, null],
+  [150000, 9, 40800, 40100, 20400, 20000, null, null],
+  [200000, 10, 46500, 45700, 23200, 22800, null, null],
+  [300000, 11, 51000, 50100, 25500, 25000, null, null],
+  [500000, 12, 66300, 65100, 33100, 32500, null, null],
+];
+const kagoshimaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of KAGOSHIMA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  kagoshimaCases.push({ name: `鹿児島:所得割${idx} 第1子 標準=${std}`, muni: kagoshima, input: { ...f }, expected: { monthly: std, level } });
+  kagoshimaCases.push({ name: `鹿児島:所得割${idx} 第1子 短時間=${sh}`, muni: kagoshima, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  kagoshimaCases.push({ name: `鹿児島:所得割${idx} 第2子 標準=${c2std}`, muni: kagoshima, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  kagoshimaCases.push({ name: `鹿児島:所得割${idx} 第2子 短時間=${c2sh}`, muni: kagoshima, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  kagoshimaCases.push({ name: `鹿児島:所得割${idx} 第3子=0`, muni: kagoshima, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    kagoshimaCases.push({ name: `鹿児島:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: kagoshima, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    kagoshimaCases.push({ name: `鹿児島:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: kagoshima, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    kagoshimaCases.push({ name: `鹿児島:ひとり親等 所得割${idx} 第2子=0`, muni: kagoshima, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    kagoshimaCases.push({ name: `鹿児島:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: kagoshima, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    kagoshimaCases.push({ name: `鹿児島:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: kagoshima, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+kagoshimaCases.push(
+  { name: '鹿児島:生活保護世帯=0', muni: kagoshima, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '鹿児島:非課税世帯=0', muni: kagoshima, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '鹿児島:境界 所得割1→C2=14500', muni: kagoshima, input: { father: { shotokuwari: 1 } }, expected: { monthly: 14500, level: 4 } },
+  { name: '鹿児島:境界 48,599→C2=14500', muni: kagoshima, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 14500, level: 4 } },
+  { name: '鹿児島:境界 48,600→D1=19200', muni: kagoshima, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 19200, level: 5 } },
+  { name: '鹿児島:境界 67,000→D2=27100', muni: kagoshima, input: { father: { shotokuwari: 67000 } }, expected: { monthly: 27100, level: 6 } },
+  { name: '鹿児島:ひとり親等 境界 66,999→DB1=9000', muni: kagoshima, input: { father: { shotokuwari: 66999 }, hitorioya: true }, expected: { monthly: 9000, level: 5 } },
+  { name: '鹿児島:ひとり親等 境界 77,100→DB2=9000', muni: kagoshima, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 6 } },
+  { name: '鹿児島:ひとり親等 境界 77,101→通常 27100', muni: kagoshima, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 27100, level: 7 } },
+  { name: '鹿児島:境界 102,999→D2=27100', muni: kagoshima, input: { father: { shotokuwari: 102999 } }, expected: { monthly: 27100, level: 7 } },
+  { name: '鹿児島:境界 103,000→D3=35500', muni: kagoshima, input: { father: { shotokuwari: 103000 } }, expected: { monthly: 35500, level: 8 } },
+  { name: '鹿児島:境界 140,000→D4=40800', muni: kagoshima, input: { father: { shotokuwari: 140000 } }, expected: { monthly: 40800, level: 9 } },
+  { name: '鹿児島:境界 176,000→D5=46500', muni: kagoshima, input: { father: { shotokuwari: 176000 } }, expected: { monthly: 46500, level: 10 } },
+  { name: '鹿児島:境界 279,000→D6=51000', muni: kagoshima, input: { father: { shotokuwari: 279000 } }, expected: { monthly: 51000, level: 11 } },
+  { name: '鹿児島:境界 396,999→D6=51000', muni: kagoshima, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 51000, level: 11 } },
+  { name: '鹿児島:境界 397,000→D7=66300', muni: kagoshima, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 66300, level: 12 } },
+  { name: '鹿児島:父母の合算 80,000+70,000=150,000→D4=40800', muni: kagoshima, input: { father: { shotokuwari: 80000 }, mother: { shotokuwari: 70000 } }, expected: { monthly: 40800, level: 9 } },
+  { name: '鹿児島:57,700未満は在園していない年上の子も数える（50,000・1人）→第2子 9600', muni: kagoshima, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 1 }, expected: { monthly: 9600 } },
+  { name: '鹿児島:57,700未満・在園していない年上の子2人（50,000）→第3子 0', muni: kagoshima, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 2 }, expected: { monthly: 0 } },
+  { name: '鹿児島:57,700以上は在園していない年上の子を数えない（58,000・1人）→第1子 19200', muni: kagoshima, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 19200 } },
+  { name: '鹿児島:ひとり親等 77,101未満は在園していない年上の子も数える（70,000・1人）→第2子 0', muni: kagoshima, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '鹿児島:6/8補正なし（中核市）48,600→D1=19200', muni: kagoshima, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 19200, level: 5 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -872,6 +935,7 @@ const CASES = [
   ...himejiCases,
   ...gifuCases,
   ...matsuyamaCases,
+  ...kagoshimaCases,
 ];
 
 function main() {
