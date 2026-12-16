@@ -413,6 +413,71 @@ gifuCases.push(
   { name: '岐阜:6/8補正なし（中核市）48,600→第4階層=23000', muni: gifu, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 23000, level: 4 } },
 );
 
+// --- 実自治体: 松山市(38201) 3号認定子どもの利用者負担額（保育料） ---
+// 中核市（6/8補正なし）。C1=市民税均等割世帯 15,000（maxShotokuwari:0）。第2子=半額・第3子以降 0。
+// ひとり親世帯・在宅障がい児（者）のいる世帯等=C1〜C4 と C5 の 77,101円未満は第1子 5,500・第2子以降 0。
+// C5(74,000以上111,000未満)は 77,101 で 2 段に分けてある（level 7・8。金額は同じ）。
+// 期待値は市のページに掲載の PDF（20261026.pdf）から直接読んだ額（データファイルは「入園のてびき」から作っており、写していない）。
+// 出典: https://www.city.matsuyama.ehime.jp/kurashi/kosodate/boshi/hoikuichiran/sonota/hoikuryou.files/20261026.pdf (2026-12-10 取得)
+const matsuyama = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/matsuyama/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const MATSUYAMA_TABLE = [
+  [0, 3, 15000, 14700, 7500, 7350, 5500, 5500],
+  [30000, 4, 17500, 17200, 8750, 8600, 5500, 5500],
+  [60000, 5, 21000, 20600, 10500, 10300, 5500, 5500],
+  [70000, 6, 25000, 24600, 12500, 12300, 5500, 5500],
+  [76000, 7, 29000, 28500, 14500, 14250, 5500, 5500],
+  [100000, 8, 29000, 28500, 14500, 14250, null, null],
+  [115000, 9, 34000, 33400, 17000, 16700, null, null],
+  [150000, 10, 38500, 37800, 19250, 18900, null, null],
+  [180000, 11, 44000, 43300, 22000, 21650, null, null],
+  [205000, 12, 52000, 51100, 26000, 25550, null, null],
+  [300000, 13, 54000, 53100, 27000, 26550, null, null],
+  [400000, 14, 57000, 56000, 28500, 28000, null, null],
+];
+const matsuyamaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of MATSUYAMA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  matsuyamaCases.push({ name: `松山:所得割${idx} 第1子 標準=${std}`, muni: matsuyama, input: { ...f }, expected: { monthly: std, level } });
+  matsuyamaCases.push({ name: `松山:所得割${idx} 第1子 短時間=${sh}`, muni: matsuyama, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  matsuyamaCases.push({ name: `松山:所得割${idx} 第2子 標準=${c2std}`, muni: matsuyama, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  matsuyamaCases.push({ name: `松山:所得割${idx} 第2子 短時間=${c2sh}`, muni: matsuyama, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  matsuyamaCases.push({ name: `松山:所得割${idx} 第3子=0`, muni: matsuyama, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    matsuyamaCases.push({ name: `松山:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: matsuyama, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    matsuyamaCases.push({ name: `松山:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: matsuyama, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    matsuyamaCases.push({ name: `松山:ひとり親等 所得割${idx} 第2子=0`, muni: matsuyama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    matsuyamaCases.push({ name: `松山:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: matsuyama, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    matsuyamaCases.push({ name: `松山:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: matsuyama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+matsuyamaCases.push(
+  { name: '松山:生活保護世帯=0', muni: matsuyama, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '松山:非課税世帯=0', muni: matsuyama, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '松山:境界 所得割1→C2=17500', muni: matsuyama, input: { father: { shotokuwari: 1 } }, expected: { monthly: 17500, level: 4 } },
+  { name: '松山:境界 55,999→C2=17500', muni: matsuyama, input: { father: { shotokuwari: 55999 } }, expected: { monthly: 17500, level: 4 } },
+  { name: '松山:境界 56,000→C3=21000', muni: matsuyama, input: { father: { shotokuwari: 56000 } }, expected: { monthly: 21000, level: 5 } },
+  { name: '松山:境界 63,000→C4=25000', muni: matsuyama, input: { father: { shotokuwari: 63000 } }, expected: { monthly: 25000, level: 6 } },
+  { name: '松山:境界 74,000→C5=29000', muni: matsuyama, input: { father: { shotokuwari: 74000 } }, expected: { monthly: 29000, level: 7 } },
+  { name: '松山:ひとり親等 境界 77,100→5500', muni: matsuyama, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 5500, level: 7 } },
+  { name: '松山:ひとり親等 境界 77,101→通常 29000', muni: matsuyama, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 29000, level: 8 } },
+  { name: '松山:境界 110,999→C5=29000', muni: matsuyama, input: { father: { shotokuwari: 110999 } }, expected: { monthly: 29000, level: 8 } },
+  { name: '松山:境界 111,000→C6=34000', muni: matsuyama, input: { father: { shotokuwari: 111000 } }, expected: { monthly: 34000, level: 9 } },
+  { name: '松山:境界 119,000→C7=38500', muni: matsuyama, input: { father: { shotokuwari: 119000 } }, expected: { monthly: 38500, level: 10 } },
+  { name: '松山:境界 164,000→C8=44000', muni: matsuyama, input: { father: { shotokuwari: 164000 } }, expected: { monthly: 44000, level: 11 } },
+  { name: '松山:境界 201,000→C9=52000', muni: matsuyama, input: { father: { shotokuwari: 201000 } }, expected: { monthly: 52000, level: 12 } },
+  { name: '松山:境界 210,000→C10=54000', muni: matsuyama, input: { father: { shotokuwari: 210000 } }, expected: { monthly: 54000, level: 13 } },
+  { name: '松山:境界 341,999→C10=54000', muni: matsuyama, input: { father: { shotokuwari: 341999 } }, expected: { monthly: 54000, level: 13 } },
+  { name: '松山:境界 342,000→C11=57000', muni: matsuyama, input: { father: { shotokuwari: 342000 } }, expected: { monthly: 57000, level: 14 } },
+  { name: '松山:父母の合算 60,000+60,000=120,000→C7=38500', muni: matsuyama, input: { father: { shotokuwari: 60000 }, mother: { shotokuwari: 60000 } }, expected: { monthly: 38500, level: 10 } },
+  { name: '松山:57,700未満は在園していない年上の子も数える（57,000・1人）→第2子 10500', muni: matsuyama, input: { father: { shotokuwari: 57000 }, olderNotEnrolled: 1 }, expected: { monthly: 10500 } },
+  { name: '松山:57,700以上は在園していない年上の子を数えない（58,000・1人）→第1子 21000', muni: matsuyama, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 21000 } },
+  { name: '松山:ひとり親等 77,101未満は在園していない年上の子も数える（70,000・1人）→第2子 0', muni: matsuyama, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '松山:6/8補正なし（中核市）56,000→C3=21000', muni: matsuyama, input: { father: { shotokuwari: 56000 }, isSeireiNotice: true }, expected: { monthly: 21000, level: 5 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -806,6 +871,7 @@ const CASES = [
   ...funabashiCases,
   ...himejiCases,
   ...gifuCases,
+  ...matsuyamaCases,
 ];
 
 function main() {
