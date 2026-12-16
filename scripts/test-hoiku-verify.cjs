@@ -541,6 +541,69 @@ kagoshimaCases.push(
   { name: '鹿児島:6/8補正なし（中核市）48,600→D1=19200', muni: kagoshima, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 19200, level: 5 } },
 );
 
+// --- 実自治体: 豊岡市(28209) 2026年度 保育所・認定こども園【2・3号認定】保育料額表 ---
+// 一般市（6/8補正なし）。均等割のみの段は無く C1=48,600円未満 9,000。第2子=半額(10円未満切捨て)・第3子以降 0。
+// ひとり親・障害児(者)のいる世帯等（別表1）= C1 と C2 の 77,100以下は 4,500(4,400)・第2子 0、
+// C2 の 77,101〜87,000 は 7,000(6,850)・第2子 3,500(3,420)、87,001〜97,000未満は一般と同じ。
+// C2(48,600以上97,000未満)は 77,101 と 87,001 で 3 段に分けてある（level 4・5・6。一般の金額は同じ）。
+// 期待値は市の額表 PDF から直接読んだ額（データファイルは施行規則 別表と備考の率から作っており、写していない）。
+// 出典: https://www.city.toyooka.lg.jp/_res/projects/default_project/_page_/001/037/605/gakuhyouu.pdf (2026-12-10 取得)
+const toyookashi = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/toyookashi/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const TOYOOKASHI_TABLE = [
+  [0, 3, 9000, 8800, 4500, 4400, 4500, 4400],
+  [30000, 3, 9000, 8800, 4500, 4400, 4500, 4400],
+  [60000, 4, 14000, 13700, 7000, 6850, 4500, 4400],
+  [80000, 5, 14000, 13700, 7000, 6850, 7000, 6850],
+  [90000, 6, 14000, 13700, 7000, 6850, null, null],
+  [120000, 7, 20000, 19600, 10000, 9800, null, null],
+  [200000, 8, 26000, 25500, 13000, 12750, null, null],
+  [350000, 9, 36000, 35200, 18000, 17600, null, null],
+  [400000, 10, 47000, 45800, 23500, 22900, null, null],
+];
+const toyookashiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of TOYOOKASHI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  toyookashiCases.push({ name: `豊岡:所得割${idx} 第1子 標準=${std}`, muni: toyookashi, input: { ...f }, expected: { monthly: std, level } });
+  toyookashiCases.push({ name: `豊岡:所得割${idx} 第1子 短時間=${sh}`, muni: toyookashi, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  toyookashiCases.push({ name: `豊岡:所得割${idx} 第2子 標準=${c2std}`, muni: toyookashi, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  toyookashiCases.push({ name: `豊岡:所得割${idx} 第2子 短時間=${c2sh}`, muni: toyookashi, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  toyookashiCases.push({ name: `豊岡:所得割${idx} 第3子=0`, muni: toyookashi, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    toyookashiCases.push({ name: `豊岡:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: toyookashi, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    toyookashiCases.push({ name: `豊岡:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: toyookashi, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    if (idx < 77101) toyookashiCases.push({ name: `豊岡:ひとり親等 所得割${idx} 第2子=0`, muni: toyookashi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    toyookashiCases.push({ name: `豊岡:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: toyookashi, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    toyookashiCases.push({ name: `豊岡:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: toyookashi, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+toyookashiCases.push(
+  { name: '豊岡:生活保護世帯=0', muni: toyookashi, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '豊岡:非課税世帯=0', muni: toyookashi, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '豊岡:境界 48,599→C1=9000', muni: toyookashi, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 9000, level: 3 } },
+  { name: '豊岡:境界 48,600→C2=14000', muni: toyookashi, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 14000, level: 4 } },
+  { name: '豊岡:境界 96,999→C2=14000', muni: toyookashi, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 14000, level: 6 } },
+  { name: '豊岡:境界 97,000→C3=20000', muni: toyookashi, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 20000, level: 7 } },
+  { name: '豊岡:境界 169,000→C4=26000', muni: toyookashi, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 26000, level: 8 } },
+  { name: '豊岡:境界 301,000→C5=36000', muni: toyookashi, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 36000, level: 9 } },
+  { name: '豊岡:境界 396,999→C5=36000', muni: toyookashi, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 36000, level: 9 } },
+  { name: '豊岡:境界 397,000→C6=47000', muni: toyookashi, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 47000, level: 10 } },
+  { name: '豊岡:ひとり親等 境界 77,100→4500', muni: toyookashi, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 4500, level: 4 } },
+  { name: '豊岡:ひとり親等 境界 77,101→7000', muni: toyookashi, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 7000, level: 5 } },
+  { name: '豊岡:ひとり親等 境界 87,000→7000', muni: toyookashi, input: { father: { shotokuwari: 87000 }, hitorioya: true }, expected: { monthly: 7000, level: 5 } },
+  { name: '豊岡:ひとり親等 境界 87,001→一般と同じ 14000', muni: toyookashi, input: { father: { shotokuwari: 87001 }, hitorioya: true }, expected: { monthly: 14000, level: 6 } },
+  { name: '豊岡:ひとり親等 80,000 第2子 標準=3500', muni: toyookashi, input: { father: { shotokuwari: 80000 }, hitorioya: true, childOrder: 2 }, expected: { monthly: 3500 } },
+  { name: '豊岡:ひとり親等 80,000 第2子 短時間=3420', muni: toyookashi, input: { father: { shotokuwari: 80000 }, hitorioya: true, childOrder: 2, timeType: 'short' }, expected: { monthly: 3420 } },
+  { name: '豊岡:ひとり親等 90,000 第2子 短時間=6850', muni: toyookashi, input: { father: { shotokuwari: 90000 }, hitorioya: true, childOrder: 2, timeType: 'short' }, expected: { monthly: 6850 } },
+  { name: '豊岡:ひとり親等 60,000 第2子=0', muni: toyookashi, input: { father: { shotokuwari: 60000 }, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } },
+  { name: '豊岡:父母の合算 100,000+100,000=200,000→C4=26000', muni: toyookashi, input: { father: { shotokuwari: 100000 }, mother: { shotokuwari: 100000 } }, expected: { monthly: 26000, level: 8 } },
+  { name: '豊岡:57,700未満は在園していない年上の子も数える（57,000・1人）→第2子 7000', muni: toyookashi, input: { father: { shotokuwari: 57000 }, olderNotEnrolled: 1 }, expected: { monthly: 7000 } },
+  { name: '豊岡:57,700以上は在園していない年上の子を数えない（58,000・1人）→第1子 14000', muni: toyookashi, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 14000 } },
+  { name: '豊岡:6/8補正なし 48,600→C2=14000', muni: toyookashi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 14000, level: 4 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -936,6 +999,7 @@ const CASES = [
   ...gifuCases,
   ...matsuyamaCases,
   ...kagoshimaCases,
+  ...toyookashiCases,
 ];
 
 function main() {
