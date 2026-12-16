@@ -287,6 +287,75 @@ funabashiCases.push(
   { name: '船橋:6/8補正なし（中核市）48,600→D1-1=15000', muni: funabashi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 15000, level: 6 } },
 );
 
+// --- 実自治体: 姫路市(28201) 2号・3号認定利用者負担額（保育料） 利用者負担額一覧表 ---
+// 中核市（6/8補正なし）。均等割のみ課税の段は無く、所得割課税額 48,600円未満の段（13,500）に入る。第2子=〈〉内の額（半額）・3人目以降 0。
+// ひとり親世帯又は在宅障害者のいる世帯=所得割課税額 77,100円以下は第1子 9,000（48,600円未満は〈〉内の額）・2人目以降 0。
+// 79,000円未満の段は 77,101 で 2 段に分けてある（level 5・6。金額は同じ）。
+// 期待値は市のページの表から直接読んだ額（データファイルからは写していない）。
+// 出典: https://www.city.himeji.lg.jp/waku2child/0000031626.html (2026-12-10 取得)
+const himeji = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/himeji/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const HIMEJI_TABLE = [
+  [0, 3, 13500, 13300, 6750, 6650, 6750, 6650],
+  [30000, 3, 13500, 13300, 6750, 6650, 6750, 6650],
+  [50000, 4, 19600, 19300, 9800, 9650, 9000, 9000],
+  [70000, 5, 24000, 23600, 12000, 11800, 9000, 9000],
+  [78000, 6, 24000, 23600, 12000, 11800, null, null],
+  [90000, 7, 28000, 27500, 14000, 13750, null, null],
+  [100000, 8, 33000, 32400, 16500, 16200, null, null],
+  [130000, 9, 39500, 38800, 19750, 19400, null, null],
+  [150000, 10, 43500, 42800, 21750, 21400, null, null],
+  [200000, 11, 48000, 47200, 24000, 23600, null, null],
+  [250000, 12, 53000, 52100, 26500, 26050, null, null],
+  [350000, 13, 56500, 55500, 28250, 27750, null, null],
+  [500000, 14, 61000, 60000, 30500, 30000, null, null],
+];
+const himejiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of HIMEJI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  himejiCases.push({ name: `姫路:所得割${idx} 第1子 標準=${std}`, muni: himeji, input: { ...f }, expected: { monthly: std, level } });
+  himejiCases.push({ name: `姫路:所得割${idx} 第1子 短時間=${sh}`, muni: himeji, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  himejiCases.push({ name: `姫路:所得割${idx} 第2子 標準=${c2std}`, muni: himeji, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  himejiCases.push({ name: `姫路:所得割${idx} 第2子 短時間=${c2sh}`, muni: himeji, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  himejiCases.push({ name: `姫路:所得割${idx} 第3子=0`, muni: himeji, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    himejiCases.push({ name: `姫路:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: himeji, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    himejiCases.push({ name: `姫路:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: himeji, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    himejiCases.push({ name: `姫路:ひとり親等 所得割${idx} 第2子=0`, muni: himeji, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    himejiCases.push({ name: `姫路:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: himeji, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    himejiCases.push({ name: `姫路:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: himeji, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+himejiCases.push(
+  { name: '姫路:生活保護世帯=0', muni: himeji, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '姫路:非課税世帯=0', muni: himeji, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '姫路:境界 48,599→13500', muni: himeji, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 13500, level: 3 } },
+  { name: '姫路:境界 48,600→19600', muni: himeji, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 19600, level: 4 } },
+  { name: '姫路:境界 58,999→19600', muni: himeji, input: { father: { shotokuwari: 58999 } }, expected: { monthly: 19600, level: 4 } },
+  { name: '姫路:境界 59,000→24000', muni: himeji, input: { father: { shotokuwari: 59000 } }, expected: { monthly: 24000, level: 5 } },
+  { name: '姫路:ひとり親等 境界 48,599→〈〉内 6750', muni: himeji, input: { father: { shotokuwari: 48599 }, hitorioya: true }, expected: { monthly: 6750, level: 3 } },
+  { name: '姫路:ひとり親等 境界 48,600→9000', muni: himeji, input: { father: { shotokuwari: 48600 }, hitorioya: true }, expected: { monthly: 9000, level: 4 } },
+  { name: '姫路:ひとり親等 境界 77,100→9000', muni: himeji, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 5 } },
+  { name: '姫路:ひとり親等 境界 77,101→通常 24000', muni: himeji, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 24000, level: 6 } },
+  { name: '姫路:境界 78,999→24000', muni: himeji, input: { father: { shotokuwari: 78999 } }, expected: { monthly: 24000, level: 6 } },
+  { name: '姫路:境界 79,000→28000', muni: himeji, input: { father: { shotokuwari: 79000 } }, expected: { monthly: 28000, level: 7 } },
+  { name: '姫路:境界 97,000→33000', muni: himeji, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33000, level: 8 } },
+  { name: '姫路:境界 121,000→39500', muni: himeji, input: { father: { shotokuwari: 121000 } }, expected: { monthly: 39500, level: 9 } },
+  { name: '姫路:境界 145,000→43500', muni: himeji, input: { father: { shotokuwari: 145000 } }, expected: { monthly: 43500, level: 10 } },
+  { name: '姫路:境界 169,000→48000', muni: himeji, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 48000, level: 11 } },
+  { name: '姫路:境界 230,000→53000', muni: himeji, input: { father: { shotokuwari: 230000 } }, expected: { monthly: 53000, level: 12 } },
+  { name: '姫路:境界 301,000→56500', muni: himeji, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 56500, level: 13 } },
+  { name: '姫路:境界 396,999→56500', muni: himeji, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 56500, level: 13 } },
+  { name: '姫路:境界 397,000→61000', muni: himeji, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 61000, level: 14 } },
+  { name: '姫路:父母の合算 60,000+60,000=120,000→33000', muni: himeji, input: { father: { shotokuwari: 60000 }, mother: { shotokuwari: 60000 } }, expected: { monthly: 33000, level: 8 } },
+  { name: '姫路:57,700未満は在園していない年上の子も数える（50,000・1人）→第2子 9800', muni: himeji, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 1 }, expected: { monthly: 9800 } },
+  { name: '姫路:57,700以上は在園していない年上の子を数えない（58,000・1人）→第1子 19600', muni: himeji, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 19600 } },
+  { name: '姫路:ひとり親等 77,100以下は在園していない年上の子も数える（70,000・1人）→第2子 0', muni: himeji, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '姫路:6/8補正なし（中核市）48,600→19600', muni: himeji, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 19600, level: 4 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -678,6 +747,7 @@ const CASES = [
   ...chigasakiCases,
   ...kawaguchiCases,
   ...funabashiCases,
+  ...himejiCases,
 ];
 
 function main() {
