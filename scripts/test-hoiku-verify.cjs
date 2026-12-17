@@ -761,6 +761,70 @@ sagamiharaCases.push(
   { name: '相模原:ひとり親世帯等 77,101未満は年上の子も数える（70,000・1人）→2人目 0', muni: sagamihara, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 堺市(27140) 保育施設等 利用者負担額表（月額） ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=均等割の額のみ課税世帯 10,000（maxShotokuwari:0）。
+// 第2子以降は上のきょうだいの年齢・世帯の所得を問わず 0。ひとり親世帯など= 77,101円未満（C1・C2・D1・D2 の一部）は 0。
+// D2(70,900以上108,200未満)は 77,101 で 2 段に分けてある（level 6・7。金額は同じ）。
+// 期待値は市のページ掲載の利用者負担額表 PDF から直接読んだ額（データファイルは施行規則 別表から作っており、写していない）。
+// 出典: https://www.city.sakai.lg.jp/kosodate/hughug/hoiku/ketteigo_annai/riyousyahutangaku02R8.files/r5hoikuryouhyo.pdf (2026-12-10 取得)
+const sakai = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/sakai/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const SAKAI_TABLE = [
+  [0, 3, 10000, 9800, 0, 0, 0, 0],
+  [30000, 4, 12000, 11700, 0, 0, 0, 0],
+  [60000, 5, 17000, 16700, 0, 0, 0, 0],
+  [75000, 6, 25000, 24500, 0, 0, 0, 0],
+  [90000, 7, 25000, 24500, 0, 0, null, null],
+  [120000, 8, 30000, 29400, 0, 0, null, null],
+  [150000, 9, 40000, 39300, 0, 0, null, null],
+  [250000, 10, 45000, 44200, 0, 0, null, null],
+  [300000, 11, 54000, 53000, 0, 0, null, null],
+  [350000, 12, 56000, 55000, 0, 0, null, null],
+  [400000, 13, 67000, 65800, 0, 0, null, null],
+];
+const sakaiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of SAKAI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  sakaiCases.push({ name: `堺:所得割${idx} 第1子 標準=${std}`, muni: sakai, input: { ...f }, expected: { monthly: std, level } });
+  sakaiCases.push({ name: `堺:所得割${idx} 第1子 短時間=${sh}`, muni: sakai, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  sakaiCases.push({ name: `堺:所得割${idx} 第2子 標準=${c2std}`, muni: sakai, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  sakaiCases.push({ name: `堺:所得割${idx} 第2子 短時間=${c2sh}`, muni: sakai, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  sakaiCases.push({ name: `堺:所得割${idx} 第3子=0`, muni: sakai, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  sakaiCases.push({ name: `堺:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: sakai, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  sakaiCases.push({ name: `堺:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: sakai, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    sakaiCases.push({ name: `堺:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: sakai, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    sakaiCases.push({ name: `堺:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: sakai, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    sakaiCases.push({ name: `堺:ひとり親等 所得割${idx} 第2子=0`, muni: sakai, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    sakaiCases.push({ name: `堺:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: sakai, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    sakaiCases.push({ name: `堺:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: sakai, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+sakaiCases.push(
+  { name: '堺:生活保護世帯=0', muni: sakai, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '堺:非課税世帯=0', muni: sakai, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '堺:境界 所得割1→C2=12000', muni: sakai, input: { father: { shotokuwari: 1 } }, expected: { monthly: 12000, level: 4 } },
+  { name: '堺:境界 48,599→C2=12000', muni: sakai, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 12000, level: 4 } },
+  { name: '堺:境界 48,600→D1=17000', muni: sakai, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 17000, level: 5 } },
+  { name: '堺:境界 70,900→D2=25000', muni: sakai, input: { father: { shotokuwari: 70900 } }, expected: { monthly: 25000, level: 6 } },
+  { name: '堺:境界 108,199→D2=25000', muni: sakai, input: { father: { shotokuwari: 108199 } }, expected: { monthly: 25000, level: 7 } },
+  { name: '堺:境界 108,200→D3=30000', muni: sakai, input: { father: { shotokuwari: 108200 } }, expected: { monthly: 30000, level: 8 } },
+  { name: '堺:境界 138,100→D4=40000', muni: sakai, input: { father: { shotokuwari: 138100 } }, expected: { monthly: 40000, level: 9 } },
+  { name: '堺:境界 198,400→D5=45000', muni: sakai, input: { father: { shotokuwari: 198400 } }, expected: { monthly: 45000, level: 10 } },
+  { name: '堺:境界 297,400→D6=54000', muni: sakai, input: { father: { shotokuwari: 297400 } }, expected: { monthly: 54000, level: 11 } },
+  { name: '堺:境界 338,500→D7=56000', muni: sakai, input: { father: { shotokuwari: 338500 } }, expected: { monthly: 56000, level: 12 } },
+  { name: '堺:境界 396,999→D7=56000', muni: sakai, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 56000, level: 12 } },
+  { name: '堺:境界 397,000→D8=67000', muni: sakai, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 67000, level: 13 } },
+  { name: '堺:ひとり親世帯など 境界 77,100→0', muni: sakai, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 0, level: 6 } },
+  { name: '堺:ひとり親世帯など 境界 77,101→通常 25000', muni: sakai, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 25000, level: 7 } },
+  { name: '堺:6/8補正 税額通知 64,800→48,600→D1=17000', muni: sakai, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 17000, level: 5 } },
+  { name: '堺:補正なしの入力 64,800→D1=17000', muni: sakai, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 17000, level: 5 } },
+  { name: '堺:6/8補正 税額通知 94,532→70,899→D1=17000', muni: sakai, input: { father: { shotokuwari: 94532 }, isSeireiNotice: true }, expected: { monthly: 17000, level: 5 } },
+  { name: '堺:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: sakai, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1159,6 +1223,7 @@ const CASES = [
   ...toyookashiCases,
   ...kanazawaCases,
   ...sagamiharaCases,
+  ...sakaiCases,
 ];
 
 function main() {
