@@ -604,6 +604,72 @@ toyookashiCases.push(
   { name: '豊岡:6/8補正なし 48,600→C2=14000', muni: toyookashi, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 14000, level: 4 } },
 );
 
+// --- 実自治体: 金沢市(17201) 令和8年度の保育料（月額）保育認定の子ども（3歳未満児） ---
+// 中核市（6/8補正なし）。C=均等割額のみ課税世帯 9,500（maxShotokuwari:0）。第2子以降は所得・同時利用を問わず 0。
+// 母子及び父子世帯・在宅障害児（者）のいる世帯等= C〜所得割 77,101円未満は第1子が 2分の1（上限 9,000）。
+// D4(59,200以上79,500未満)は 77,101 で 2 段に分けてある（level 7・8。金額は同じ）。
+// 期待値は市の保育料表（PDF・画像）から直接読んだ額と、そこに書かれた 2分の1・上限 9,000 を手で計算した額
+// （データファイルは施行細則 別表から作っており、写していない）。
+// 出典: https://www.kanazawa-kosodate.net/ho/2026fee.pdf (2026-12-10 取得)
+const kanazawa = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/kanazawa/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const KANAZAWA_TABLE = [
+  [0, 3, 9500, 9400, 0, 0, 4750, 4700],
+  [30000, 4, 12400, 12200, 0, 0, 6200, 6100],
+  [50000, 5, 16200, 16000, 0, 0, 8100, 8000],
+  [57000, 6, 19100, 18800, 0, 0, 9000, 9000],
+  [70000, 7, 23600, 23200, 0, 0, 9000, 9000],
+  [78000, 8, 23600, 23200, 0, 0, null, null],
+  [90000, 9, 29500, 29000, 0, 0, null, null],
+  [100000, 10, 35100, 34600, 0, 0, null, null],
+  [120000, 11, 39500, 38900, 0, 0, null, null],
+  [150000, 12, 42700, 42000, 0, 0, null, null],
+  [200000, 13, 45400, 44700, 0, 0, null, null],
+  [400000, 14, 46300, 45600, 0, 0, null, null],
+];
+const kanazawaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of KANAZAWA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  kanazawaCases.push({ name: `金沢:所得割${idx} 第1子 標準=${std}`, muni: kanazawa, input: { ...f }, expected: { monthly: std, level } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 第1子 短時間=${sh}`, muni: kanazawa, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 第2子 標準=${c2std}`, muni: kanazawa, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 第2子 短時間=${c2sh}`, muni: kanazawa, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 第3子=0`, muni: kanazawa, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: kanazawa, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  kanazawaCases.push({ name: `金沢:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: kanazawa, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    kanazawaCases.push({ name: `金沢:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: kanazawa, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    kanazawaCases.push({ name: `金沢:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: kanazawa, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    kanazawaCases.push({ name: `金沢:ひとり親等 所得割${idx} 第2子=0`, muni: kanazawa, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    kanazawaCases.push({ name: `金沢:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: kanazawa, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    kanazawaCases.push({ name: `金沢:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: kanazawa, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+kanazawaCases.push(
+  { name: '金沢:生活保護世帯等=0', muni: kanazawa, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '金沢:非課税世帯=0', muni: kanazawa, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '金沢:境界 所得割1→D1=12400', muni: kanazawa, input: { father: { shotokuwari: 1 } }, expected: { monthly: 12400, level: 4 } },
+  { name: '金沢:境界 48,599→D1=12400', muni: kanazawa, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 12400, level: 4 } },
+  { name: '金沢:境界 48,600→D2=16200', muni: kanazawa, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 16200, level: 5 } },
+  { name: '金沢:境界 55,700→D3=19100', muni: kanazawa, input: { father: { shotokuwari: 55700 } }, expected: { monthly: 19100, level: 6 } },
+  { name: '金沢:境界 59,200→D4=23600', muni: kanazawa, input: { father: { shotokuwari: 59200 } }, expected: { monthly: 23600, level: 7 } },
+  { name: '金沢:境界 79,499→D4=23600', muni: kanazawa, input: { father: { shotokuwari: 79499 } }, expected: { monthly: 23600, level: 8 } },
+  { name: '金沢:境界 79,500→D5=29500', muni: kanazawa, input: { father: { shotokuwari: 79500 } }, expected: { monthly: 29500, level: 9 } },
+  { name: '金沢:境界 97,000→D6=35100', muni: kanazawa, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 35100, level: 10 } },
+  { name: '金沢:境界 106,800→D7=39500', muni: kanazawa, input: { father: { shotokuwari: 106800 } }, expected: { monthly: 39500, level: 11 } },
+  { name: '金沢:境界 133,600→D8=42700', muni: kanazawa, input: { father: { shotokuwari: 133600 } }, expected: { monthly: 42700, level: 12 } },
+  { name: '金沢:境界 169,000→D9=45400', muni: kanazawa, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 45400, level: 13 } },
+  { name: '金沢:境界 300,999→D9=45400', muni: kanazawa, input: { father: { shotokuwari: 300999 } }, expected: { monthly: 45400, level: 13 } },
+  { name: '金沢:境界 301,000→D10=46300', muni: kanazawa, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 46300, level: 14 } },
+  { name: '金沢:ひとり親等 境界 77,100→9000', muni: kanazawa, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 7 } },
+  { name: '金沢:ひとり親等 境界 77,101→通常 23600', muni: kanazawa, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 23600, level: 8 } },
+  { name: '金沢:父母の合算 60,000+60,000=120,000→D7=39500', muni: kanazawa, input: { father: { shotokuwari: 60000 }, mother: { shotokuwari: 60000 } }, expected: { monthly: 39500, level: 11 } },
+  { name: '金沢:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: kanazawa, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '金沢:6/8補正なし（中核市）48,600→D2=16200', muni: kanazawa, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 16200, level: 5 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1000,6 +1066,7 @@ const CASES = [
   ...matsuyamaCases,
   ...kagoshimaCases,
   ...toyookashiCases,
+  ...kanazawaCases,
 ];
 
 function main() {
