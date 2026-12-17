@@ -977,6 +977,80 @@ okayamaCases.push(
   { name: '岡山:ひとり親世帯等 77,101未満は年上の子も数える（70,000・1人）→第2子 0', muni: okayama, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 千葉市(12100) 令和8年度 保育認定（2号・3号）にかかる保育料（月額） ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=市民税所得割非課税世帯 4,110（maxShotokuwari:0）。
+// きょうだいは在籍・年齢を問わず数える（2人目は半額・3人目以降 0）。要保護世帯等= 77,101円未満は別表（第2子 0）。
+// D4(74,000以上97,000未満)は 77,101 で 2 段に分けてある（level 8・9。通常の額は同じ）。
+// 期待値は市の保育料 PDF から直接読んだ額（データファイルは徴収規則 別表第1 から作っており、写していない）。
+// 出典: https://www.city.chiba.jp/kodomomirai/yojikyoiku/unei/documents/r8_riyousyafutanngaku.pdf (2026-12-13 取得)
+const chiba = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/chiba/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const CHIBA_TABLE = [
+  [0, 3, 4110, 4040, 2050, 2020, 2050, 2020],
+  [30000, 4, 6170, 6070, 3080, 3030, 3080, 3030],
+  [50000, 5, 11180, 10990, 5590, 5490, 5590, 5490],
+  [55000, 6, 14960, 14710, 7480, 7350, 7480, 7350],
+  [60000, 7, 18840, 18520, 9420, 9260, 9000, 9000],
+  [75000, 8, 26650, 26200, 13320, 13100, 9000, 9000],
+  [90000, 9, 26650, 26200, 13320, 13100, null, null],
+  [100000, 10, 33450, 32880, 16720, 16440, null, null],
+  [120000, 11, 40760, 40070, 20380, 20030, null, null],
+  [150000, 12, 44000, 43250, 22000, 21620, null, null],
+  [180000, 13, 51690, 50810, 25840, 25400, null, null],
+  [250000, 14, 54330, 53410, 27160, 26700, null, null],
+  [350000, 15, 57460, 56480, 28730, 28240, null, null],
+  [450000, 16, 60600, 59570, 30300, 29780, null, null],
+  [600000, 17, 65750, 64630, 32870, 32310, null, null],
+  [700000, 18, 70900, 69690, 35450, 34840, null, null],
+];
+const chibaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of CHIBA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  chibaCases.push({ name: `千葉:所得割${idx} 第1子 標準=${std}`, muni: chiba, input: { ...f }, expected: { monthly: std, level } });
+  chibaCases.push({ name: `千葉:所得割${idx} 第1子 短時間=${sh}`, muni: chiba, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  chibaCases.push({ name: `千葉:所得割${idx} 第2子 標準=${c2std}`, muni: chiba, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  chibaCases.push({ name: `千葉:所得割${idx} 第2子 短時間=${c2sh}`, muni: chiba, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  chibaCases.push({ name: `千葉:所得割${idx} 第3子=0`, muni: chiba, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  chibaCases.push({ name: `千葉:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: chiba, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  chibaCases.push({ name: `千葉:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: chiba, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    chibaCases.push({ name: `千葉:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: chiba, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    chibaCases.push({ name: `千葉:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: chiba, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    chibaCases.push({ name: `千葉:ひとり親等 所得割${idx} 第2子=0`, muni: chiba, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    chibaCases.push({ name: `千葉:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: chiba, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    chibaCases.push({ name: `千葉:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: chiba, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+chibaCases.push(
+  { name: '千葉:生活保護世帯=0', muni: chiba, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '千葉:非課税世帯=0', muni: chiba, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '千葉:境界 所得割1→C2=6170', muni: chiba, input: { father: { shotokuwari: 1 } }, expected: { monthly: 6170, level: 4 } },
+  { name: '千葉:境界 48,599→C2=6170', muni: chiba, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 6170, level: 4 } },
+  { name: '千葉:境界 48,600→D1=11180', muni: chiba, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 11180, level: 5 } },
+  { name: '千葉:境界 51,500→D2=14960', muni: chiba, input: { father: { shotokuwari: 51500 } }, expected: { monthly: 14960, level: 6 } },
+  { name: '千葉:境界 56,600→D3=18840', muni: chiba, input: { father: { shotokuwari: 56600 } }, expected: { monthly: 18840, level: 7 } },
+  { name: '千葉:境界 74,000→D4=26650', muni: chiba, input: { father: { shotokuwari: 74000 } }, expected: { monthly: 26650, level: 8 } },
+  { name: '千葉:境界 96,999→D4=26650', muni: chiba, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 26650, level: 9 } },
+  { name: '千葉:境界 97,000→D5=33450', muni: chiba, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33450, level: 10 } },
+  { name: '千葉:境界 112,000→D6=40760', muni: chiba, input: { father: { shotokuwari: 112000 } }, expected: { monthly: 40760, level: 11 } },
+  { name: '千葉:境界 132,000→D7=44000', muni: chiba, input: { father: { shotokuwari: 132000 } }, expected: { monthly: 44000, level: 12 } },
+  { name: '千葉:境界 169,000→D8=51690', muni: chiba, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 51690, level: 13 } },
+  { name: '千葉:境界 203,800→D9=54330', muni: chiba, input: { father: { shotokuwari: 203800 } }, expected: { monthly: 54330, level: 14 } },
+  { name: '千葉:境界 301,000→D10=57460', muni: chiba, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 57460, level: 15 } },
+  { name: '千葉:境界 397,000→D11=60600', muni: chiba, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 60600, level: 16 } },
+  { name: '千葉:境界 480,000→D12=65750', muni: chiba, input: { father: { shotokuwari: 480000 } }, expected: { monthly: 65750, level: 17 } },
+  { name: '千葉:境界 671,799→D12=65750', muni: chiba, input: { father: { shotokuwari: 671799 } }, expected: { monthly: 65750, level: 17 } },
+  { name: '千葉:境界 671,800→D13=70900', muni: chiba, input: { father: { shotokuwari: 671800 } }, expected: { monthly: 70900, level: 18 } },
+  { name: '千葉:要保護世帯等 境界 77,100→D4＊=9000', muni: chiba, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 8 } },
+  { name: '千葉:要保護世帯等 境界 77,101→通常 D4=26650', muni: chiba, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 26650, level: 9 } },
+  { name: '千葉:要保護世帯等 D3(60,000)・短時間=9000', muni: chiba, input: { father: { shotokuwari: 60000 }, hitorioya: true, timeType: 'short' }, expected: { monthly: 9000, level: 7 } },
+  { name: '千葉:6/8補正 税額通知 64,800→48,600→D1=11180', muni: chiba, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 11180, level: 5 } },
+  { name: '千葉:補正なしの入力 64,800→D3=18840', muni: chiba, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 18840, level: 7 } },
+  { name: '千葉:高所得でも在園していない年上の子を数える（700,000・1人）→第2子 35450', muni: chiba, input: { father: { shotokuwari: 700000 }, olderNotEnrolled: 1 }, expected: { monthly: 35450 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1378,6 +1452,7 @@ const CASES = [
   ...sakaiCases,
   ...hiroshimaCases,
   ...okayamaCases,
+  ...chibaCases,
 ];
 
 function main() {
