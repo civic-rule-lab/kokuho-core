@@ -1051,6 +1051,103 @@ chibaCases.push(
   { name: '千葉:高所得でも在園していない年上の子を数える（700,000・1人）→第2子 35450', muni: chiba, input: { father: { shotokuwari: 700000 }, olderNotEnrolled: 1 }, expected: { monthly: 35450 } },
 );
 
+// --- 実自治体: 川崎市(14130) 川崎市保育料金額表（月額） ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=市民税均等割のみ 5,300（maxShotokuwari:0）。施設区分 3 つ（既定は認可保育所等）。
+// きょうだいは年齢・利用施設を問わず数える（2人目は半額・3人目以降 0）。ひとり親世帯等= 77,100円以下は無料。
+// C7(70,800以上84,600未満)は 77,101 で 2 段に分けてある（level 9・10。通常の額は同じ）。
+// 期待値は「令和8年度 利用案内」49ページの表から目で読んで入力した額（データファイルは 3 資料の機械照合で作っており、写していない）。
+// 出典: https://www.city.kawasaki.jp/450/cmsfiles/contents/0000170/170045/R8riyouannai.pdf (2026-12-13 取得)
+const kawasaki = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/kawasaki/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const KAWASAKI_TABLE = [
+  [0, 3, 5300, 5200, 2650, 2600, 0, 0],
+  [3000, 4, 6300, 6100, 3150, 3050, 0, 0],
+  [30000, 5, 7100, 6900, 3550, 3450, 0, 0],
+  [49000, 6, 9200, 9000, 4600, 4500, 0, 0],
+  [55000, 7, 11700, 11500, 5850, 5750, 0, 0],
+  [65000, 8, 14700, 14400, 7350, 7200, 0, 0],
+  [75000, 9, 18200, 17800, 9100, 8900, 0, 0],
+  [80000, 10, 18200, 17800, 9100, 8900, null, null],
+  [90000, 11, 22000, 21600, 11000, 10800, null, null],
+  [100000, 12, 25700, 25200, 12850, 12600, null, null],
+  [115000, 13, 29500, 28900, 14750, 14450, null, null],
+  [130000, 14, 33300, 32700, 16650, 16350, null, null],
+  [145000, 15, 37200, 36500, 18600, 18250, null, null],
+  [160000, 16, 41200, 40500, 20600, 20250, null, null],
+  [175000, 17, 45200, 44400, 22600, 22200, null, null],
+  [190000, 18, 50000, 49100, 25000, 24550, null, null],
+  [220000, 19, 54500, 53500, 27250, 26750, null, null],
+  [240000, 20, 57000, 56000, 28500, 28000, null, null],
+  [270000, 21, 59000, 58000, 29500, 29000, null, null],
+  [290000, 22, 60500, 59400, 30250, 29700, null, null],
+  [310000, 23, 65500, 64300, 32750, 32150, null, null],
+  [330000, 24, 70000, 68800, 35000, 34400, null, null],
+  [350000, 25, 73000, 71700, 36500, 35850, null, null],
+  [380000, 26, 74000, 72700, 37000, 36350, null, null],
+  [400000, 27, 81500, 80100, 40750, 40050, null, null],
+  [500000, 28, 82800, 81400, 41400, 40700, null, null],
+];
+const kawasakiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of KAWASAKI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  kawasakiCases.push({ name: `川崎:所得割${idx} 第1子 標準=${std}`, muni: kawasaki, input: { ...f }, expected: { monthly: std, level } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 第1子 短時間=${sh}`, muni: kawasaki, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 第2子 標準=${c2std}`, muni: kawasaki, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 第2子 短時間=${c2sh}`, muni: kawasaki, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 第3子=0`, muni: kawasaki, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: kawasaki, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  kawasakiCases.push({ name: `川崎:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: kawasaki, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    kawasakiCases.push({ name: `川崎:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: kawasaki, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    kawasakiCases.push({ name: `川崎:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: kawasaki, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    kawasakiCases.push({ name: `川崎:ひとり親等 所得割${idx} 第2子=0`, muni: kawasaki, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    kawasakiCases.push({ name: `川崎:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: kawasaki, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    kawasakiCases.push({ name: `川崎:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: kawasaki, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+kawasakiCases.push(
+  { name: '川崎:生活保護世帯=0', muni: kawasaki, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '川崎:非課税世帯=0', muni: kawasaki, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '川崎:境界 所得割1→C2=6300', muni: kawasaki, input: { father: { shotokuwari: 1 } }, expected: { monthly: 6300, level: 4 } },
+  { name: '川崎:境界 4,999→C2=6300', muni: kawasaki, input: { father: { shotokuwari: 4999 } }, expected: { monthly: 6300, level: 4 } },
+  { name: '川崎:境界 5,000→C3=7100', muni: kawasaki, input: { father: { shotokuwari: 5000 } }, expected: { monthly: 7100, level: 5 } },
+  { name: '川崎:境界 48,600→C4=9200', muni: kawasaki, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 9200, level: 6 } },
+  { name: '川崎:境界 50,400→C5=11700', muni: kawasaki, input: { father: { shotokuwari: 50400 } }, expected: { monthly: 11700, level: 7 } },
+  { name: '川崎:境界 60,000→C6=14700', muni: kawasaki, input: { father: { shotokuwari: 60000 } }, expected: { monthly: 14700, level: 8 } },
+  { name: '川崎:境界 70,800→C7=18200', muni: kawasaki, input: { father: { shotokuwari: 70800 } }, expected: { monthly: 18200, level: 9 } },
+  { name: '川崎:境界 84,599→C7=18200', muni: kawasaki, input: { father: { shotokuwari: 84599 } }, expected: { monthly: 18200, level: 10 } },
+  { name: '川崎:境界 84,600→C8=22000', muni: kawasaki, input: { father: { shotokuwari: 84600 } }, expected: { monthly: 22000, level: 11 } },
+  { name: '川崎:境界 97,000→C9=25700', muni: kawasaki, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 25700, level: 12 } },
+  { name: '川崎:境界 169,000→C14=45200', muni: kawasaki, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 45200, level: 17 } },
+  { name: '川崎:境界 301,000→C20=65500', muni: kawasaki, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 65500, level: 23 } },
+  { name: '川崎:境界 396,999→C23=74000', muni: kawasaki, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 74000, level: 26 } },
+  { name: '川崎:境界 397,000→C24=81500', muni: kawasaki, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 81500, level: 27 } },
+  { name: '川崎:境界 475,299→C24=81500', muni: kawasaki, input: { father: { shotokuwari: 475299 } }, expected: { monthly: 81500, level: 27 } },
+  { name: '川崎:境界 475,300→C25=82800', muni: kawasaki, input: { father: { shotokuwari: 475300 } }, expected: { monthly: 82800, level: 28 } },
+  { name: '川崎:ひとり親世帯等 境界 77,100→無料', muni: kawasaki, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 0, level: 9 } },
+  { name: '川崎:ひとり親世帯等 境界 77,101→通常 C7=18200', muni: kawasaki, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 18200, level: 10 } },
+  { name: '川崎:6/8補正 税額通知 64,800→48,600→C4=9200', muni: kawasaki, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 9200, level: 6 } },
+  { name: '川崎:補正なしの入力 64,800→C6=14700', muni: kawasaki, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 14700, level: 8 } },
+  { name: '川崎:小規模B型 C1 標準=3600', muni: kawasaki, input: { father: { shotokuwari: 0 }, facility: 'kogataB' }, expected: { monthly: 3600, level: 3 } },
+  { name: '川崎:小規模B型 C9(100,000) 標準=20600', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'kogataB' }, expected: { monthly: 20600, level: 12 } },
+  { name: '川崎:小規模B型 C9(100,000) 短時間=20300', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'kogataB', timeType: 'short' }, expected: { monthly: 20300, level: 12 } },
+  { name: '川崎:小規模B型 C9(100,000) 第2子 標準=10300', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'kogataB', childOrder: 2 }, expected: { monthly: 10300 } },
+  { name: '川崎:小規模B型 C9(100,000) 第2子 短時間=10150', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'kogataB', childOrder: 2, timeType: 'short' }, expected: { monthly: 10150 } },
+  { name: '川崎:小規模B型 C25(500,000) 標準=66200', muni: kawasaki, input: { father: { shotokuwari: 500000 }, facility: 'kogataB' }, expected: { monthly: 66200, level: 28 } },
+  { name: '川崎:小規模B型 C25(500,000) 短時間=65100', muni: kawasaki, input: { father: { shotokuwari: 500000 }, facility: 'kogataB', timeType: 'short' }, expected: { monthly: 65100, level: 28 } },
+  { name: '川崎:小規模B型 C17(240,000) 第2子 短時間=22400', muni: kawasaki, input: { father: { shotokuwari: 240000 }, facility: 'kogataB', childOrder: 2, timeType: 'short' }, expected: { monthly: 22400 } },
+  { name: '川崎:家庭的保育 C1=2800', muni: kawasaki, input: { father: { shotokuwari: 0 }, facility: 'katei' }, expected: { monthly: 2800, level: 3 } },
+  { name: '川崎:家庭的保育 C9(100,000)=16400', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'katei' }, expected: { monthly: 16400, level: 12 } },
+  { name: '川崎:家庭的保育 C9(100,000) 第2子=8200', muni: kawasaki, input: { father: { shotokuwari: 100000 }, facility: 'katei', childOrder: 2 }, expected: { monthly: 8200 } },
+  { name: '川崎:家庭的保育 C16(220,000)=34800', muni: kawasaki, input: { father: { shotokuwari: 220000 }, facility: 'katei' }, expected: { monthly: 34800, level: 19 } },
+  { name: '川崎:家庭的保育 C25(500,000)=52900', muni: kawasaki, input: { father: { shotokuwari: 500000 }, facility: 'katei' }, expected: { monthly: 52900, level: 28 } },
+  { name: '川崎:家庭的保育 C25(500,000) 第2子=26450', muni: kawasaki, input: { father: { shotokuwari: 500000 }, facility: 'katei', childOrder: 2 }, expected: { monthly: 26450 } },
+  { name: '川崎:家庭的保育 ひとり親世帯等 70,000→無料', muni: kawasaki, input: { father: { shotokuwari: 70000 }, facility: 'katei', hitorioya: true }, expected: { monthly: 0 } },
+  { name: '川崎:高所得でも在園していない年上の子を数える（500,000・1人）→第2子 41400', muni: kawasaki, input: { father: { shotokuwari: 500000 }, olderNotEnrolled: 1 }, expected: { monthly: 41400 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1453,6 +1550,7 @@ const CASES = [
   ...hiroshimaCases,
   ...okayamaCases,
   ...chibaCases,
+  ...kawasakiCases,
 ];
 
 function main() {
