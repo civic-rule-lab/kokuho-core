@@ -905,6 +905,78 @@ hiroshimaCases.push(
   { name: '広島:高所得・在園していない年上の子 2人（400,000）→第3子 0', muni: hiroshima, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 2 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 岡山市(33100) 令和8年度 利用者負担額表（利用者負担についてのお知らせ・令和8年3月） ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=均等割のみ課税 9,000（maxShotokuwari:0）。第2子=表の（ ）内の実額・第3子以降 0。
+// ひとり親世帯等= C1〜C3 は (額−1,000)/2、C4〜C6(77,101未満) は（ ）内の額（上限 9,000）・第2子以降 0。
+// C6(65,000以上81,000未満)は 77,101 で 2 段（level 8・9。金額は同じ。お知らせの表も 77,101 と 81,000 の 2 行）。
+// 期待値は市のお知らせ PDF から直接読んだ額と、そこに書かれた算式を手で計算した額
+// （データファイルは保育利用ガイドの表から作っており、写していない）。
+// 出典: https://www.city.okayama.jp/kurashi/cmsfiles/contents/0000012/12934/R8riyoushafutangakuzenki.pdf (2026-12-10 取得)
+const okayama = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/okayama/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const OKAYAMA_TABLE = [
+  [0, 3, 9000, 8800, 4500, 4400, 4000, 3900],
+  [5000, 4, 10000, 9800, 5000, 4900, 4500, 4400],
+  [30000, 5, 12000, 11700, 6000, 5850, 5500, 5350],
+  [50000, 6, 14000, 13700, 7000, 6850, 7000, 6850],
+  [60000, 7, 16000, 15600, 8000, 7800, 8000, 7800],
+  [70000, 8, 20000, 19500, 10000, 9750, 9000, 9000],
+  [80000, 9, 20000, 19500, 10000, 9750, null, null],
+  [90000, 10, 24000, 23500, 12000, 11750, null, null],
+  [100000, 11, 28000, 27400, 14000, 13700, null, null],
+  [130000, 12, 32000, 31300, 16000, 15650, null, null],
+  [150000, 13, 36000, 35300, 18000, 17650, null, null],
+  [180000, 14, 40000, 39200, 20000, 19600, null, null],
+  [200000, 15, 43000, 42200, 21500, 21100, null, null],
+  [250000, 16, 45700, 44900, 22850, 22450, null, null],
+  [350000, 17, 48000, 47100, 24000, 23550, null, null],
+  [400000, 18, 55700, 54700, 27850, 27350, null, null],
+];
+const okayamaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of OKAYAMA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  okayamaCases.push({ name: `岡山:所得割${idx} 第1子 標準=${std}`, muni: okayama, input: { ...f }, expected: { monthly: std, level } });
+  okayamaCases.push({ name: `岡山:所得割${idx} 第1子 短時間=${sh}`, muni: okayama, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  okayamaCases.push({ name: `岡山:所得割${idx} 第2子 標準=${c2std}`, muni: okayama, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  okayamaCases.push({ name: `岡山:所得割${idx} 第2子 短時間=${c2sh}`, muni: okayama, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  okayamaCases.push({ name: `岡山:所得割${idx} 第3子=0`, muni: okayama, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    okayamaCases.push({ name: `岡山:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: okayama, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    okayamaCases.push({ name: `岡山:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: okayama, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    okayamaCases.push({ name: `岡山:ひとり親等 所得割${idx} 第2子=0`, muni: okayama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    okayamaCases.push({ name: `岡山:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: okayama, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    okayamaCases.push({ name: `岡山:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: okayama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+okayamaCases.push(
+  { name: '岡山:生活保護受給世帯等=0', muni: okayama, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '岡山:非課税世帯=0', muni: okayama, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '岡山:境界 所得割1→C2=10000', muni: okayama, input: { father: { shotokuwari: 1 } }, expected: { monthly: 10000, level: 4 } },
+  { name: '岡山:境界 10,800→C3=12000', muni: okayama, input: { father: { shotokuwari: 10800 } }, expected: { monthly: 12000, level: 5 } },
+  { name: '岡山:境界 48,600→C4=14000', muni: okayama, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 14000, level: 6 } },
+  { name: '岡山:境界 57,700→C5=16000', muni: okayama, input: { father: { shotokuwari: 57700 } }, expected: { monthly: 16000, level: 7 } },
+  { name: '岡山:境界 65,000→C6=20000', muni: okayama, input: { father: { shotokuwari: 65000 } }, expected: { monthly: 20000, level: 8 } },
+  { name: '岡山:境界 81,000→C7=24000', muni: okayama, input: { father: { shotokuwari: 81000 } }, expected: { monthly: 24000, level: 10 } },
+  { name: '岡山:境界 97,000→C8=28000', muni: okayama, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 28000, level: 11 } },
+  { name: '岡山:境界 121,000→C9=32000', muni: okayama, input: { father: { shotokuwari: 121000 } }, expected: { monthly: 32000, level: 12 } },
+  { name: '岡山:境界 145,000→C10=36000', muni: okayama, input: { father: { shotokuwari: 145000 } }, expected: { monthly: 36000, level: 13 } },
+  { name: '岡山:境界 169,000→C11=40000', muni: okayama, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 40000, level: 14 } },
+  { name: '岡山:境界 199,000→C12=43000', muni: okayama, input: { father: { shotokuwari: 199000 } }, expected: { monthly: 43000, level: 15 } },
+  { name: '岡山:境界 229,000→C13=45700', muni: okayama, input: { father: { shotokuwari: 229000 } }, expected: { monthly: 45700, level: 16 } },
+  { name: '岡山:境界 301,000→C14=48000', muni: okayama, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 48000, level: 17 } },
+  { name: '岡山:境界 396,999→C14=48000', muni: okayama, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 48000, level: 17 } },
+  { name: '岡山:境界 397,000→C15=55700', muni: okayama, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 55700, level: 18 } },
+  { name: '岡山:ひとり親世帯等 境界 77,100→9000', muni: okayama, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 8 } },
+  { name: '岡山:ひとり親世帯等 境界 77,101→通常 20000', muni: okayama, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 20000, level: 9 } },
+  { name: '岡山:6/8補正 税額通知 64,800→48,600→C4=14000', muni: okayama, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 14000, level: 6 } },
+  { name: '岡山:補正なしの入力 64,800→C5=16000', muni: okayama, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 16000, level: 7 } },
+  { name: '岡山:57,700未満は在園していない年上の子も数える（57,000・1人）→第2子 7000', muni: okayama, input: { father: { shotokuwari: 57000 }, olderNotEnrolled: 1 }, expected: { monthly: 7000 } },
+  { name: '岡山:57,700以上は在園していない年上の子を数えない（58,000・1人）→第1子 16000', muni: okayama, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 16000 } },
+  { name: '岡山:ひとり親世帯等 77,101未満は年上の子も数える（70,000・1人）→第2子 0', muni: okayama, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1305,6 +1377,7 @@ const CASES = [
   ...sagamiharaCases,
   ...sakaiCases,
   ...hiroshimaCases,
+  ...okayamaCases,
 ];
 
 function main() {
