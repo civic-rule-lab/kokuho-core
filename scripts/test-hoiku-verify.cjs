@@ -670,6 +670,97 @@ kanazawaCases.push(
   { name: '金沢:6/8補正なし（中核市）48,600→D2=16200', muni: kanazawa, input: { father: { shotokuwari: 48600 }, isSeireiNotice: true }, expected: { monthly: 16200, level: 5 } },
 );
 
+// --- 実自治体: 相模原市(14150) 令和8年度 利用者負担額（0〜2歳児）基準額表（令和8年9月1日から適用） ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=均等割のみ課税 6,300（maxShotokuwari:0）。第2子=表の「2人目」の実額・第3子以降 0。
+// ひとり親世帯等= C1〜D5(77,101未満)は別表の額（2,900〜5,400）・2人目 0。
+// 期待値は市のページ掲載の基準額表 PDF（r08_2futan0.pdf）から直接読んだ額（データファイルは利用申込みのご案内から作っており、写していない）。
+// 出典: https://www.city.sagamihara.kanagawa.jp/_res/projects/default_project/_page_/001/006/707/r08_2futan0.pdf (2026-12-10 取得)
+const sagamihara = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/sagamihara/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const SAGAMIHARA_TABLE = [
+  [0, 3, 6300, 6200, 3150, 3100, 2900, 2900],
+  [10000, 4, 7600, 7500, 3800, 3750, 3500, 3500],
+  [30000, 5, 9200, 9100, 4600, 4550, 4200, 4200],
+  [50000, 6, 13400, 13200, 6700, 6600, 4500, 4500],
+  [53000, 7, 14700, 14500, 7350, 7250, 4500, 4500],
+  [56000, 8, 16300, 16100, 8150, 8050, 4900, 4900],
+  [60000, 9, 16300, 16100, 8150, 8050, 4900, 4900],
+  [70000, 10, 18000, 17700, 9000, 8850, 5400, 5400],
+  [78000, 11, 18000, 17700, 9000, 8850, null, null],
+  [80000, 12, 21300, 21000, 10650, 10500, null, null],
+  [90000, 13, 23600, 23200, 11800, 11600, null, null],
+  [100000, 14, 26500, 26100, 13250, 13050, null, null],
+  [110000, 15, 29100, 28700, 14550, 14350, null, null],
+  [130000, 16, 32000, 31500, 16000, 15750, null, null],
+  [140000, 17, 34900, 34400, 17450, 17200, null, null],
+  [160000, 18, 38000, 37400, 19000, 18700, null, null],
+  [170000, 19, 40100, 39500, 20050, 19750, null, null],
+  [200000, 20, 43600, 42900, 21800, 21450, null, null],
+  [240000, 21, 46200, 45500, 23100, 22750, null, null],
+  [270000, 22, 48800, 48000, 24400, 24000, null, null],
+  [290000, 23, 50500, 49700, 25250, 24850, null, null],
+  [310000, 24, 53200, 52300, 26600, 26150, null, null],
+  [350000, 25, 55100, 54200, 27550, 27100, null, null],
+  [400000, 26, 56400, 55500, 28200, 27750, null, null],
+  [500000, 27, 61700, 60700, 30850, 30350, null, null],
+];
+const sagamiharaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of SAGAMIHARA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  sagamiharaCases.push({ name: `相模原:所得割${idx} 第1子 標準=${std}`, muni: sagamihara, input: { ...f }, expected: { monthly: std, level } });
+  sagamiharaCases.push({ name: `相模原:所得割${idx} 第1子 短時間=${sh}`, muni: sagamihara, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  sagamiharaCases.push({ name: `相模原:所得割${idx} 第2子 標準=${c2std}`, muni: sagamihara, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  sagamiharaCases.push({ name: `相模原:所得割${idx} 第2子 短時間=${c2sh}`, muni: sagamihara, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  sagamiharaCases.push({ name: `相模原:所得割${idx} 第3子=0`, muni: sagamihara, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    sagamiharaCases.push({ name: `相模原:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: sagamihara, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    sagamiharaCases.push({ name: `相模原:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: sagamihara, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    sagamiharaCases.push({ name: `相模原:ひとり親等 所得割${idx} 第2子=0`, muni: sagamihara, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    sagamiharaCases.push({ name: `相模原:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: sagamihara, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    sagamiharaCases.push({ name: `相模原:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: sagamihara, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+sagamiharaCases.push(
+  { name: '相模原:生活保護世帯等=0', muni: sagamihara, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '相模原:非課税世帯=0', muni: sagamihara, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '相模原:境界 所得割1→C2=7600', muni: sagamihara, input: { father: { shotokuwari: 1 } }, expected: { monthly: 7600, level: 4 } },
+  { name: '相模原:境界 11,799→C2=7600', muni: sagamihara, input: { father: { shotokuwari: 11799 } }, expected: { monthly: 7600, level: 4 } },
+  { name: '相模原:境界 11,800→C3=9200', muni: sagamihara, input: { father: { shotokuwari: 11800 } }, expected: { monthly: 9200, level: 5 } },
+  { name: '相模原:境界 48,600→D1=13400', muni: sagamihara, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 13400, level: 6 } },
+  { name: '相模原:境界 52,500→D2=14700', muni: sagamihara, input: { father: { shotokuwari: 52500 } }, expected: { monthly: 14700, level: 7 } },
+  { name: '相模原:境界 55,000→D3=16300', muni: sagamihara, input: { father: { shotokuwari: 55000 } }, expected: { monthly: 16300, level: 8 } },
+  { name: '相模原:境界 57,700→D4=16300', muni: sagamihara, input: { father: { shotokuwari: 57700 } }, expected: { monthly: 16300, level: 9 } },
+  { name: '相模原:境界 64,000→D5=18000', muni: sagamihara, input: { father: { shotokuwari: 64000 } }, expected: { monthly: 18000, level: 10 } },
+  { name: '相模原:境界 77,101→D6=18000', muni: sagamihara, input: { father: { shotokuwari: 77101 } }, expected: { monthly: 18000, level: 11 } },
+  { name: '相模原:境界 79,000→D7=21300', muni: sagamihara, input: { father: { shotokuwari: 79000 } }, expected: { monthly: 21300, level: 12 } },
+  { name: '相模原:境界 86,500→D8=23600', muni: sagamihara, input: { father: { shotokuwari: 86500 } }, expected: { monthly: 23600, level: 13 } },
+  { name: '相模原:境界 97,000→D9=26500', muni: sagamihara, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 26500, level: 14 } },
+  { name: '相模原:境界 109,000→D10=29100', muni: sagamihara, input: { father: { shotokuwari: 109000 } }, expected: { monthly: 29100, level: 15 } },
+  { name: '相模原:境界 124,000→D11=32000', muni: sagamihara, input: { father: { shotokuwari: 124000 } }, expected: { monthly: 32000, level: 16 } },
+  { name: '相模原:境界 139,000→D12=34900', muni: sagamihara, input: { father: { shotokuwari: 139000 } }, expected: { monthly: 34900, level: 17 } },
+  { name: '相模原:境界 154,000→D13=38000', muni: sagamihara, input: { father: { shotokuwari: 154000 } }, expected: { monthly: 38000, level: 18 } },
+  { name: '相模原:境界 169,000→D14=40100', muni: sagamihara, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 40100, level: 19 } },
+  { name: '相模原:境界 199,000→D15=43600', muni: sagamihara, input: { father: { shotokuwari: 199000 } }, expected: { monthly: 43600, level: 20 } },
+  { name: '相模原:境界 236,500→D16=46200', muni: sagamihara, input: { father: { shotokuwari: 236500 } }, expected: { monthly: 46200, level: 21 } },
+  { name: '相模原:境界 260,500→D17=48800', muni: sagamihara, input: { father: { shotokuwari: 260500 } }, expected: { monthly: 48800, level: 22 } },
+  { name: '相模原:境界 280,200→D18=50500', muni: sagamihara, input: { father: { shotokuwari: 280200 } }, expected: { monthly: 50500, level: 23 } },
+  { name: '相模原:境界 301,000→D19=53200', muni: sagamihara, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 53200, level: 24 } },
+  { name: '相模原:境界 339,200→D20=55100', muni: sagamihara, input: { father: { shotokuwari: 339200 } }, expected: { monthly: 55100, level: 25 } },
+  { name: '相模原:境界 373,000→D21=56400', muni: sagamihara, input: { father: { shotokuwari: 373000 } }, expected: { monthly: 56400, level: 26 } },
+  { name: '相模原:境界 410,499→D21=56400', muni: sagamihara, input: { father: { shotokuwari: 410499 } }, expected: { monthly: 56400, level: 26 } },
+  { name: '相模原:境界 410,500→D22=61700', muni: sagamihara, input: { father: { shotokuwari: 410500 } }, expected: { monthly: 61700, level: 27 } },
+  { name: '相模原:ひとり親世帯等 境界 77,100→D5 別表 5400', muni: sagamihara, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 5400, level: 10 } },
+  { name: '相模原:ひとり親世帯等 境界 77,101→通常 18000', muni: sagamihara, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 18000, level: 11 } },
+  { name: '相模原:6/8補正 税額通知 64,800→48,600→D1=13400', muni: sagamihara, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 13400, level: 6 } },
+  { name: '相模原:6/8補正 税額通知 64,796→48,597→C3=9200', muni: sagamihara, input: { father: { shotokuwari: 64796 }, isSeireiNotice: true }, expected: { monthly: 9200, level: 5 } },
+  { name: '相模原:補正なしの入力 64,800→D5=18000', muni: sagamihara, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 18000, level: 10 } },
+  { name: '相模原:57,700未満は在園していない年上の子も数える（57,000・1人）→2人目 8150', muni: sagamihara, input: { father: { shotokuwari: 57000 }, olderNotEnrolled: 1 }, expected: { monthly: 8150 } },
+  { name: '相模原:57,700以上は在園していない年上の子を数えない（58,000・1人）→1人目 16300', muni: sagamihara, input: { father: { shotokuwari: 58000 }, olderNotEnrolled: 1 }, expected: { monthly: 16300 } },
+  { name: '相模原:ひとり親世帯等 77,101未満は年上の子も数える（70,000・1人）→2人目 0', muni: sagamihara, input: { father: { shotokuwari: 70000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1067,6 +1158,7 @@ const CASES = [
   ...kagoshimaCases,
   ...toyookashiCases,
   ...kanazawaCases,
+  ...sagamiharaCases,
 ];
 
 function main() {
