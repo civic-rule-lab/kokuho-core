@@ -825,6 +825,86 @@ sakaiCases.push(
   { name: '堺:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: sakai, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 広島市(34100) 令和8年度保育料（公私立）のお知らせ（令和8年9月〜）3歳未満児 ---
+// 政令市（指定都市の税額通知は 6/8 補正）。均等割のみの段は無く C1=「均等割額のみ又は所得割合算額 39,600円未満」7,200。
+// 第2子=半額（10円未満切り捨て）・第3子以降 0。きょうだいは年齢にかかわらず数える。
+// ひとり親世帯等= C1〜C7(77,101未満)は別表の額（1,850〜5,620）・第2子以降 0。
+// C7(64,000以上79,000未満)は 77,101 で 2 段に分けてある（level 9・10。金額は同じ）。
+// 期待値は市のお知らせ PDF から直接読んだ額と、その半額（10円未満切り捨て）を手で計算した額
+// （データファイルは施行細則 別表から作っており、写していない）。
+// 出典: https://www.city.hiroshima.lg.jp/_res/projects/default_project/_page_/001/003/481/20260824_1.pdf (2026-12-10 取得)
+const hiroshima = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/hiroshima/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const HIROSHIMA_TABLE = [
+  [0, 3, 7200, 7050, 3600, 3520, 1850, 1810],
+  [30000, 3, 7200, 7050, 3600, 3520, 1850, 1810],
+  [40000, 4, 8000, 7850, 4000, 3920, 2090, 2050],
+  [45000, 5, 9200, 9000, 4600, 4500, 2450, 2400],
+  [50000, 6, 10700, 10500, 5350, 5250, 3210, 3150],
+  [55000, 7, 12200, 11950, 6100, 5970, 3660, 3590],
+  [60000, 8, 14250, 14000, 7120, 7000, 4270, 4190],
+  [70000, 9, 18750, 18400, 9370, 9200, 5620, 5520],
+  [78000, 10, 18750, 18400, 9370, 9200, null, null],
+  [90000, 11, 23850, 23400, 11920, 11700, null, null],
+  [100000, 12, 29750, 29200, 14870, 14600, null, null],
+  [120000, 13, 35800, 35150, 17900, 17570, null, null],
+  [140000, 14, 41600, 40850, 20800, 20420, null, null],
+  [160000, 15, 44500, 43700, 22250, 21850, null, null],
+  [200000, 16, 49800, 48950, 24900, 24470, null, null],
+  [250000, 17, 52450, 51550, 26220, 25770, null, null],
+  [300000, 18, 55450, 54500, 27720, 27250, null, null],
+  [350000, 19, 57250, 56250, 28620, 28120, null, null],
+  [400000, 20, 62400, 61300, 31200, 30650, null, null],
+];
+const hiroshimaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of HIROSHIMA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  hiroshimaCases.push({ name: `広島:所得割${idx} 第1子 標準=${std}`, muni: hiroshima, input: { ...f }, expected: { monthly: std, level } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 第1子 短時間=${sh}`, muni: hiroshima, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 第2子 標準=${c2std}`, muni: hiroshima, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 第2子 短時間=${c2sh}`, muni: hiroshima, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 第3子=0`, muni: hiroshima, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: hiroshima, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  hiroshimaCases.push({ name: `広島:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: hiroshima, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    hiroshimaCases.push({ name: `広島:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: hiroshima, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    hiroshimaCases.push({ name: `広島:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: hiroshima, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    hiroshimaCases.push({ name: `広島:ひとり親等 所得割${idx} 第2子=0`, muni: hiroshima, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    hiroshimaCases.push({ name: `広島:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: hiroshima, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    hiroshimaCases.push({ name: `広島:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: hiroshima, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+hiroshimaCases.push(
+  { name: '広島:生活保護世帯等=0', muni: hiroshima, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '広島:非課税世帯=0', muni: hiroshima, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '広島:境界 39,599→C1=7200', muni: hiroshima, input: { father: { shotokuwari: 39599 } }, expected: { monthly: 7200, level: 3 } },
+  { name: '広島:境界 39,600→C2=8000', muni: hiroshima, input: { father: { shotokuwari: 39600 } }, expected: { monthly: 8000, level: 4 } },
+  { name: '広島:境界 44,100→C3=9200', muni: hiroshima, input: { father: { shotokuwari: 44100 } }, expected: { monthly: 9200, level: 5 } },
+  { name: '広島:境界 48,600→C4=10700', muni: hiroshima, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 10700, level: 6 } },
+  { name: '広島:境界 54,000→C5=12200', muni: hiroshima, input: { father: { shotokuwari: 54000 } }, expected: { monthly: 12200, level: 7 } },
+  { name: '広島:境界 59,000→C6=14250', muni: hiroshima, input: { father: { shotokuwari: 59000 } }, expected: { monthly: 14250, level: 8 } },
+  { name: '広島:境界 64,000→C7=18750', muni: hiroshima, input: { father: { shotokuwari: 64000 } }, expected: { monthly: 18750, level: 9 } },
+  { name: '広島:境界 79,000→C8=23850', muni: hiroshima, input: { father: { shotokuwari: 79000 } }, expected: { monthly: 23850, level: 11 } },
+  { name: '広島:境界 97,000→C9=29750', muni: hiroshima, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 29750, level: 12 } },
+  { name: '広島:境界 114,000→C10=35800', muni: hiroshima, input: { father: { shotokuwari: 114000 } }, expected: { monthly: 35800, level: 13 } },
+  { name: '広島:境界 133,000→C11=41600', muni: hiroshima, input: { father: { shotokuwari: 133000 } }, expected: { monthly: 41600, level: 14 } },
+  { name: '広島:境界 151,000→C12=44500', muni: hiroshima, input: { father: { shotokuwari: 151000 } }, expected: { monthly: 44500, level: 15 } },
+  { name: '広島:境界 169,000→C13=49800', muni: hiroshima, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 49800, level: 16 } },
+  { name: '広島:境界 205,000→C14=52450', muni: hiroshima, input: { father: { shotokuwari: 205000 } }, expected: { monthly: 52450, level: 17 } },
+  { name: '広島:境界 256,000→C15=55450', muni: hiroshima, input: { father: { shotokuwari: 256000 } }, expected: { monthly: 55450, level: 18 } },
+  { name: '広島:境界 301,000→C16=57250', muni: hiroshima, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 57250, level: 19 } },
+  { name: '広島:境界 396,999→C16=57250', muni: hiroshima, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 57250, level: 19 } },
+  { name: '広島:境界 397,000→C17=62400', muni: hiroshima, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 62400, level: 20 } },
+  { name: '広島:ひとり親世帯等 境界 77,100→5620', muni: hiroshima, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 5620, level: 9 } },
+  { name: '広島:ひとり親世帯等 境界 77,101→通常 18750', muni: hiroshima, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 18750, level: 10 } },
+  { name: '広島:6/8補正 税額通知 52,800→39,600→C2=8000', muni: hiroshima, input: { father: { shotokuwari: 52800 }, isSeireiNotice: true }, expected: { monthly: 8000, level: 4 } },
+  { name: '広島:補正なしの入力 52,800→C4=10700', muni: hiroshima, input: { father: { shotokuwari: 52800 } }, expected: { monthly: 10700, level: 6 } },
+  { name: '広島:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 31200', muni: hiroshima, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 31200 } },
+  { name: '広島:高所得・在園していない年上の子 2人（400,000）→第3子 0', muni: hiroshima, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 2 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1224,6 +1304,7 @@ const CASES = [
   ...kanazawaCases,
   ...sagamiharaCases,
   ...sakaiCases,
+  ...hiroshimaCases,
 ];
 
 function main() {
