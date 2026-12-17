@@ -1148,6 +1148,83 @@ kawasakiCases.push(
   { name: '川崎:高所得でも在園していない年上の子を数える（500,000・1人）→第2子 41400', muni: kawasaki, input: { father: { shotokuwari: 500000 }, olderNotEnrolled: 1 }, expected: { monthly: 41400 } },
 );
 
+// --- 実自治体: 仙台市(04100) 令和8年度 教育・保育給付認定における利用者負担額等（月額）令和8年9月時点 ---
+// 政令市（指定都市の税額通知は 6/8 補正）。C1=均等割のみ 7,650（maxShotokuwari:0）。
+// 令和8年9月から第2子以降は無料（生計が同一の子等を年齢・施設利用を問わず数える）。
+// ひとり親世帯・障害者世帯= 77,101円未満は第1子に別表の額（C1〜C5）。C5 は 77,101 で 2 段（level 7・8）。
+// 期待値は市の PDF（price_list_r0809.pdf）から目で読んで入力した額（データファイルは施行細則 別表から作っており、写していない）。
+// 出典: https://www.city.sendai.jp/nintechosa/kurashi/kenkotofukushi/kosodate/documents/price_list_r0809.pdf (2026-12-13 取得)
+const sendai = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/sendai/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const SENDAI_TABLE = [
+  [0, 3, 7650, 7650, 0, 0, 1990, 1990],
+  [30000, 4, 8860, 8860, 0, 0, 2350, 2350],
+  [50000, 5, 11700, 11700, 0, 0, 3510, 3510],
+  [60000, 6, 15300, 15300, 0, 0, 4590, 4590],
+  [75000, 7, 20700, 20400, 0, 0, 6210, 6210],
+  [80000, 8, 20700, 20400, 0, 0, null, null],
+  [90000, 9, 27400, 27000, 0, 0, null, null],
+  [100000, 10, 33500, 33000, 0, 0, null, null],
+  [120000, 11, 39000, 38400, 0, 0, null, null],
+  [150000, 12, 44500, 43800, 0, 0, null, null],
+  [200000, 13, 49900, 49100, 0, 0, null, null],
+  [250000, 14, 55400, 54500, 0, 0, null, null],
+  [350000, 15, 59200, 58200, 0, 0, null, null],
+  [400000, 16, 62400, 61400, 0, 0, null, null],
+  [500000, 17, 65200, 64100, 0, 0, null, null],
+  [600000, 18, 67600, 66500, 0, 0, null, null],
+  [700000, 19, 70000, 68900, 0, 0, null, null],
+];
+const sendaiCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of SENDAI_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  sendaiCases.push({ name: `仙台:所得割${idx} 第1子 標準=${std}`, muni: sendai, input: { ...f }, expected: { monthly: std, level } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 第1子 短時間=${sh}`, muni: sendai, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 第2子 標準=${c2std}`, muni: sendai, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 第2子 短時間=${c2sh}`, muni: sendai, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 第3子=0`, muni: sendai, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: sendai, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  sendaiCases.push({ name: `仙台:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: sendai, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    sendaiCases.push({ name: `仙台:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: sendai, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    sendaiCases.push({ name: `仙台:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: sendai, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    sendaiCases.push({ name: `仙台:ひとり親等 所得割${idx} 第2子=0`, muni: sendai, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    sendaiCases.push({ name: `仙台:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: sendai, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    sendaiCases.push({ name: `仙台:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: sendai, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+sendaiCases.push(
+  { name: '仙台:生活保護世帯=0', muni: sendai, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '仙台:非課税世帯=0', muni: sendai, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '仙台:境界 所得割1→C2=8860', muni: sendai, input: { father: { shotokuwari: 1 } }, expected: { monthly: 8860, level: 4 } },
+  { name: '仙台:境界 48,599→C2=8860', muni: sendai, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 8860, level: 4 } },
+  { name: '仙台:境界 48,600→C3=11700', muni: sendai, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 11700, level: 5 } },
+  { name: '仙台:境界 54,000→C4=15300', muni: sendai, input: { father: { shotokuwari: 54000 } }, expected: { monthly: 15300, level: 6 } },
+  { name: '仙台:境界 69,000→C5=20700', muni: sendai, input: { father: { shotokuwari: 69000 } }, expected: { monthly: 20700, level: 7 } },
+  { name: '仙台:境界 82,999→C5=20700', muni: sendai, input: { father: { shotokuwari: 82999 } }, expected: { monthly: 20700, level: 8 } },
+  { name: '仙台:境界 83,000→C6=27400', muni: sendai, input: { father: { shotokuwari: 83000 } }, expected: { monthly: 27400, level: 9 } },
+  { name: '仙台:境界 97,000→C7=33500', muni: sendai, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33500, level: 10 } },
+  { name: '仙台:境界 114,000→C8=39000', muni: sendai, input: { father: { shotokuwari: 114000 } }, expected: { monthly: 39000, level: 11 } },
+  { name: '仙台:境界 134,000→C9=44500', muni: sendai, input: { father: { shotokuwari: 134000 } }, expected: { monthly: 44500, level: 12 } },
+  { name: '仙台:境界 169,000→C10=49900', muni: sendai, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 49900, level: 13 } },
+  { name: '仙台:境界 221,000→C11=55400', muni: sendai, input: { father: { shotokuwari: 221000 } }, expected: { monthly: 55400, level: 14 } },
+  { name: '仙台:境界 301,000→C12=59200', muni: sendai, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 59200, level: 15 } },
+  { name: '仙台:境界 397,000→C13=62400', muni: sendai, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 62400, level: 16 } },
+  { name: '仙台:境界 457,000→C14=65200', muni: sendai, input: { father: { shotokuwari: 457000 } }, expected: { monthly: 65200, level: 17 } },
+  { name: '仙台:境界 519,000→C15=67600', muni: sendai, input: { father: { shotokuwari: 519000 } }, expected: { monthly: 67600, level: 18 } },
+  { name: '仙台:境界 610,999→C15=67600', muni: sendai, input: { father: { shotokuwari: 610999 } }, expected: { monthly: 67600, level: 18 } },
+  { name: '仙台:境界 611,000→C16=70000', muni: sendai, input: { father: { shotokuwari: 611000 } }, expected: { monthly: 70000, level: 19 } },
+  { name: '仙台:ひとり親世帯等 境界 77,100→6210', muni: sendai, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 6210, level: 7 } },
+  { name: '仙台:ひとり親世帯等 境界 77,101→通常 C5=20700', muni: sendai, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 20700, level: 8 } },
+  { name: '仙台:ひとり親世帯等 第2子=0', muni: sendai, input: { father: { shotokuwari: 60000 }, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } },
+  { name: '仙台:6/8補正 税額通知 64,800→48,600→C3=11700', muni: sendai, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 11700, level: 5 } },
+  { name: '仙台:補正なしの入力 64,800→C4=15300', muni: sendai, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 15300, level: 6 } },
+  { name: '仙台:第3子=0', muni: sendai, input: { father: { shotokuwari: 700000 }, childOrder: 3 }, expected: { monthly: 0 } },
+  { name: '仙台:高所得でも在園していない年上の子を数える（700,000・1人）→第2子 0', muni: sendai, input: { father: { shotokuwari: 700000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1551,6 +1628,7 @@ const CASES = [
   ...okayamaCases,
   ...chibaCases,
   ...kawasakiCases,
+  ...sendaiCases,
 ];
 
 function main() {
