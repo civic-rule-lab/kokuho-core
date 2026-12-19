@@ -1377,6 +1377,74 @@ kitakyushuCases.push(
   { name: '北九州:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: kitakyushu, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: さいたま市(11100) 子ども・子育て新制度における利用者負担額 ---
+// 政令市（従前の税率 6％に換算。税額通知は 6/8 補正）。第3階層=均等割額のみ 8,000/7,800（maxShotokuwari:0）。
+// 令和8年9月から、生計が同一の子が2人以上いる世帯の第2子は半額・第3子以降は無料（年齢・在園を問わず数える）。
+// ひとり親世帯等= 77,101円未満は第1子半額（63,900円以上は 9,000円）、第2子以降無料。
+// 期待値は市の PDF（riyousyahutanngaku.pdf）の表と注2 から目で読んで入力した額（データファイルは「保育施設利用のてびき」の表から作っており、写していない）。
+// 出典: https://www.city.saitama.lg.jp/003/001/015/001/p042312_d/fil/riyousyahutanngaku.pdf (2026-12-13 取得)
+const saitama = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/saitama/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const SAITAMA_TABLE = [
+  [0, 3, 8000, 7800, 4000, 3900, 4000, 3900],
+  [30000, 4, 10000, 9800, 5000, 4900, 5000, 4900],
+  [50000, 5, 12500, 12200, 6250, 6100, 6250, 6100],
+  [60000, 6, 12500, 12200, 6250, 6100, 6250, 6100],
+  [70000, 7, 19500, 19100, 9750, 9550, 9000, 9000],
+  [90000, 8, 19500, 19100, 9750, 9550, null, null],
+  [100000, 9, 33000, 32400, 16500, 16200, null, null],
+  [150000, 10, 44000, 43200, 22000, 21600, null, null],
+  [200000, 11, 55000, 54000, 27500, 27000, null, null],
+  [350000, 12, 60000, 58900, 30000, 29450, null, null],
+  [400000, 13, 72800, 71500, 36400, 35750, null, null],
+];
+const saitamaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of SAITAMA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  saitamaCases.push({ name: `さいたま:所得割${idx} 第1子 標準=${std}`, muni: saitama, input: { ...f }, expected: { monthly: std, level } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 第1子 短時間=${sh}`, muni: saitama, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 第2子 標準=${c2std}`, muni: saitama, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 第2子 短時間=${c2sh}`, muni: saitama, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 第3子=0`, muni: saitama, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: saitama, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  saitamaCases.push({ name: `さいたま:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: saitama, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    saitamaCases.push({ name: `さいたま:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: saitama, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    saitamaCases.push({ name: `さいたま:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: saitama, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    saitamaCases.push({ name: `さいたま:ひとり親等 所得割${idx} 第2子=0`, muni: saitama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    saitamaCases.push({ name: `さいたま:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: saitama, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    saitamaCases.push({ name: `さいたま:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: saitama, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+saitamaCases.push(
+  { name: 'さいたま:生活保護世帯=0', muni: saitama, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: 'さいたま:非課税世帯=0', muni: saitama, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: 'さいたま:境界 所得割1→第4=10000', muni: saitama, input: { father: { shotokuwari: 1 } }, expected: { monthly: 10000, level: 4 } },
+  { name: 'さいたま:境界 48,599→第4=10000', muni: saitama, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 10000, level: 4 } },
+  { name: 'さいたま:境界 48,600→第5=12500', muni: saitama, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 12500, level: 5 } },
+  { name: 'さいたま:境界 63,899→第5=12500', muni: saitama, input: { father: { shotokuwari: 63899 } }, expected: { monthly: 12500, level: 6 } },
+  { name: 'さいたま:境界 63,900→第6=19500', muni: saitama, input: { father: { shotokuwari: 63900 } }, expected: { monthly: 19500, level: 7 } },
+  { name: 'さいたま:境界 96,999→第6=19500', muni: saitama, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 19500, level: 8 } },
+  { name: 'さいたま:境界 97,000→第7=33000', muni: saitama, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33000, level: 9 } },
+  { name: 'さいたま:境界 137,600→第8=44000', muni: saitama, input: { father: { shotokuwari: 137600 } }, expected: { monthly: 44000, level: 10 } },
+  { name: 'さいたま:境界 169,000→第9=55000', muni: saitama, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 55000, level: 11 } },
+  { name: 'さいたま:境界 301,000→第10=60000', muni: saitama, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 60000, level: 12 } },
+  { name: 'さいたま:境界 396,999→第10=60000', muni: saitama, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 60000, level: 12 } },
+  { name: 'さいたま:境界 397,000→第11=72800', muni: saitama, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 72800, level: 13 } },
+  { name: 'さいたま:ひとり親世帯等 境界 63,899→6250', muni: saitama, input: { father: { shotokuwari: 63899 }, hitorioya: true }, expected: { monthly: 6250, level: 6 } },
+  { name: 'さいたま:ひとり親世帯等 境界 63,900→9000', muni: saitama, input: { father: { shotokuwari: 63900 }, hitorioya: true }, expected: { monthly: 9000, level: 7 } },
+  { name: 'さいたま:ひとり親世帯等 境界 77,100→9000', muni: saitama, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 9000, level: 7 } },
+  { name: 'さいたま:ひとり親世帯等 境界 77,101→通常 第6=19500', muni: saitama, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 19500, level: 8 } },
+  { name: 'さいたま:ひとり親世帯等 第2子=0', muni: saitama, input: { father: { shotokuwari: 60000 }, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } },
+  { name: 'さいたま:6/8補正 税額通知 64,800→48,600→第5=12500', muni: saitama, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 12500, level: 5 } },
+  { name: 'さいたま:補正なしの入力 64,800→第6=19500', muni: saitama, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 19500, level: 7 } },
+  { name: 'さいたま:第3子=0', muni: saitama, input: { father: { shotokuwari: 400000 }, childOrder: 3 }, expected: { monthly: 0 } },
+  { name: 'さいたま:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 36400', muni: saitama, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 36400 } },
+  { name: 'さいたま:高所得でも在園していない年上の子を数える（400,000・2人）→第3子 0', muni: saitama, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 2 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1783,6 +1851,7 @@ const CASES = [
   ...sendaiCases,
   ...shizuokaCases,
   ...kitakyushuCases,
+  ...saitamaCases,
 ];
 
 function main() {
