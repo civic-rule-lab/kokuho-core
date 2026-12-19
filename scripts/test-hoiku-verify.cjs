@@ -1303,6 +1303,80 @@ shizuokaCases.push(
   { name: '静岡:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: shizuoka, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 北九州市(40100) 令和8年度保育料【3歳未満児】令和8年4月〜適用分 ---
+// 政令市（旧税率 6％で算定。税額通知は 6/8 補正）。C1=均等割のみ 12,000/11,800（maxShotokuwari:0）。
+// 2人目以降は無料（上の子の利用の有無・年齢を問わず数える）。
+// ひとり親世帯等= 77,101円未満は表2の額。D2 は 77,101 で 2 段（level 6・7）。
+// 期待値は市の PDF（001137686.pdf）の表1・表2から目で読んで入力した額（データファイルは施行細則 別表と備考8 から作っており、写していない）。
+// 出典: https://www.city.kitakyushu.lg.jp/files/001137686.pdf (2026-12-13 取得)
+const kitakyushu = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/kitakyushu/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const KITAKYUSHU_TABLE = [
+  [0, 3, 12000, 11800, 0, 0, 6000, 5900],
+  [30000, 4, 14100, 13900, 0, 0, 7050, 6950],
+  [50000, 5, 17100, 16800, 0, 0, 7200, 7100],
+  [60000, 6, 21600, 21200, 0, 0, 7200, 7100],
+  [78000, 7, 21600, 21200, 0, 0, null, null],
+  [90000, 8, 28400, 27900, 0, 0, null, null],
+  [100000, 9, 33200, 32600, 0, 0, null, null],
+  [130000, 10, 39900, 39200, 0, 0, null, null],
+  [160000, 11, 43800, 43000, 0, 0, null, null],
+  [200000, 12, 49800, 48900, 0, 0, null, null],
+  [250000, 13, 52800, 51900, 0, 0, null, null],
+  [280000, 14, 55800, 54800, 0, 0, null, null],
+  [320000, 15, 59300, 58300, 0, 0, null, null],
+  [380000, 16, 61300, 60200, 0, 0, null, null],
+  [400000, 17, 63300, 62200, 0, 0, null, null],
+];
+const kitakyushuCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of KITAKYUSHU_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 第1子 標準=${std}`, muni: kitakyushu, input: { ...f }, expected: { monthly: std, level } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 第1子 短時間=${sh}`, muni: kitakyushu, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 第2子 標準=${c2std}`, muni: kitakyushu, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 第2子 短時間=${c2sh}`, muni: kitakyushu, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 第3子=0`, muni: kitakyushu, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: kitakyushu, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  kitakyushuCases.push({ name: `北九州:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: kitakyushu, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    kitakyushuCases.push({ name: `北九州:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: kitakyushu, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    kitakyushuCases.push({ name: `北九州:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: kitakyushu, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    kitakyushuCases.push({ name: `北九州:ひとり親等 所得割${idx} 第2子=0`, muni: kitakyushu, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    kitakyushuCases.push({ name: `北九州:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: kitakyushu, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    kitakyushuCases.push({ name: `北九州:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: kitakyushu, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+kitakyushuCases.push(
+  { name: '北九州:生活保護世帯=0', muni: kitakyushu, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '北九州:非課税世帯=0', muni: kitakyushu, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '北九州:境界 所得割1→C2=14100', muni: kitakyushu, input: { father: { shotokuwari: 1 } }, expected: { monthly: 14100, level: 4 } },
+  { name: '北九州:境界 48,599→C2=14100', muni: kitakyushu, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 14100, level: 4 } },
+  { name: '北九州:境界 48,600→D1=17100', muni: kitakyushu, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 17100, level: 5 } },
+  { name: '北九州:境界 55,000→D2=21600', muni: kitakyushu, input: { father: { shotokuwari: 55000 } }, expected: { monthly: 21600, level: 6 } },
+  { name: '北九州:境界 78,999→D2=21600', muni: kitakyushu, input: { father: { shotokuwari: 78999 } }, expected: { monthly: 21600, level: 7 } },
+  { name: '北九州:境界 79,000→D3=28400', muni: kitakyushu, input: { father: { shotokuwari: 79000 } }, expected: { monthly: 28400, level: 8 } },
+  { name: '北九州:境界 97,000→D4=33200', muni: kitakyushu, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 33200, level: 9 } },
+  { name: '北九州:境界 115,000→D5=39900', muni: kitakyushu, input: { father: { shotokuwari: 115000 } }, expected: { monthly: 39900, level: 10 } },
+  { name: '北九州:境界 152,000→D6=43800', muni: kitakyushu, input: { father: { shotokuwari: 152000 } }, expected: { monthly: 43800, level: 11 } },
+  { name: '北九州:境界 169,000→D7=49800', muni: kitakyushu, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 49800, level: 12 } },
+  { name: '北九州:境界 230,000→D8=52800', muni: kitakyushu, input: { father: { shotokuwari: 230000 } }, expected: { monthly: 52800, level: 13 } },
+  { name: '北九州:境界 269,000→D9=55800', muni: kitakyushu, input: { father: { shotokuwari: 269000 } }, expected: { monthly: 55800, level: 14 } },
+  { name: '北九州:境界 301,000→D10=59300', muni: kitakyushu, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 59300, level: 15 } },
+  { name: '北九州:境界 351,000→D11=61300', muni: kitakyushu, input: { father: { shotokuwari: 351000 } }, expected: { monthly: 61300, level: 16 } },
+  { name: '北九州:境界 396,999→D11=61300', muni: kitakyushu, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 61300, level: 16 } },
+  { name: '北九州:境界 397,000→D12=63300', muni: kitakyushu, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 63300, level: 17 } },
+  { name: '北九州:ひとり親世帯等 境界 77,100→7200', muni: kitakyushu, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 7200, level: 6 } },
+  { name: '北九州:ひとり親世帯等 境界 77,100 短時間→7100', muni: kitakyushu, input: { father: { shotokuwari: 77100 }, hitorioya: true, timeType: 'short' }, expected: { monthly: 7100, level: 6 } },
+  { name: '北九州:ひとり親世帯等 境界 77,101→通常 D2=21600', muni: kitakyushu, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 21600, level: 7 } },
+  { name: '北九州:ひとり親世帯等 第2子=0', muni: kitakyushu, input: { father: { shotokuwari: 30000 }, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } },
+  { name: '北九州:6/8補正 税額通知 64,800→48,600→D1=17100', muni: kitakyushu, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 17100, level: 5 } },
+  { name: '北九州:補正なしの入力 64,800→D2=21600', muni: kitakyushu, input: { father: { shotokuwari: 64800 } }, expected: { monthly: 21600, level: 6 } },
+  { name: '北九州:第3子=0', muni: kitakyushu, input: { father: { shotokuwari: 400000 }, childOrder: 3 }, expected: { monthly: 0 } },
+  { name: '北九州:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: kitakyushu, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1708,6 +1782,7 @@ const CASES = [
   ...kawasakiCases,
   ...sendaiCases,
   ...shizuokaCases,
+  ...kitakyushuCases,
 ];
 
 function main() {
