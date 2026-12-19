@@ -1225,6 +1225,84 @@ sendaiCases.push(
   { name: '仙台:高所得でも在園していない年上の子を数える（700,000・1人）→第2子 0', muni: sendai, input: { father: { shotokuwari: 700000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 静岡市(22100) 令和8年度 静岡市利用者負担額表（保育料） ---
+// 政令市（旧税率 6％で算定。税額通知は 6/8 補正）。C=所得割非課税（均等割のみ）7,500（maxShotokuwari:0）。
+// 第2子以降は無料（所得・年齢・保育所等の利用を問わず数える）。
+// 母子・父子世帯、在宅障がい児・者のいる世帯= C〜D4（77,101円未満）は下段の額。
+// 期待値は市の PDF（202609riyoushafutangakuhyou.pdf）の税率6％の欄から目で読んで入力した額（データファイルは告示の表から作っており、写していない）。
+// 出典: https://www.city.shizuoka.lg.jp/documents/2024/202609riyoushafutangakuhyou.pdf (2026-12-13 取得)
+const shizuoka = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/shizuoka/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const SHIZUOKA_TABLE = [
+  [0, 3, 7500, 7500, 0, 0, 0, 0],
+  [30000, 4, 8500, 8500, 0, 0, 3100, 3100],
+  [50000, 5, 13300, 12900, 0, 0, 5200, 5000],
+  [65000, 6, 14800, 14400, 0, 0, 5800, 5600],
+  [70000, 7, 17500, 17100, 0, 0, 7000, 6800],
+  [90000, 8, 20500, 20100, 0, 0, null, null],
+  [100000, 9, 25500, 24900, 0, 0, null, null],
+  [120000, 10, 31500, 30900, 0, 0, null, null],
+  [150000, 11, 32500, 31900, 0, 0, null, null],
+  [180000, 12, 39000, 38100, 0, 0, null, null],
+  [195000, 13, 42000, 41100, 0, 0, null, null],
+  [205000, 14, 45000, 44100, 0, 0, null, null],
+  [230000, 15, 45000, 44100, 0, 0, null, null],
+  [280000, 16, 46500, 45600, 0, 0, null, null],
+  [320000, 17, 52000, 50800, 0, 0, null, null],
+  [350000, 18, 55200, 54000, 0, 0, null, null],
+  [400000, 19, 57200, 55600, 0, 0, null, null],
+];
+const shizuokaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of SHIZUOKA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  shizuokaCases.push({ name: `静岡:所得割${idx} 第1子 標準=${std}`, muni: shizuoka, input: { ...f }, expected: { monthly: std, level } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 第1子 短時間=${sh}`, muni: shizuoka, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 第2子 標準=${c2std}`, muni: shizuoka, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 第2子 短時間=${c2sh}`, muni: shizuoka, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 第3子=0`, muni: shizuoka, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 在園していない年上の子1人→第2子 標準=${c2std}`, muni: shizuoka, input: { ...f, olderNotEnrolled: 1 }, expected: { monthly: c2std } });
+  shizuokaCases.push({ name: `静岡:所得割${idx} 在園していない年上の子2人→第3子=0`, muni: shizuoka, input: { ...f, olderNotEnrolled: 2 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    shizuokaCases.push({ name: `静岡:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: shizuoka, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    shizuokaCases.push({ name: `静岡:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: shizuoka, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    shizuokaCases.push({ name: `静岡:ひとり親等 所得割${idx} 第2子=0`, muni: shizuoka, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    shizuokaCases.push({ name: `静岡:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: shizuoka, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    shizuokaCases.push({ name: `静岡:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: shizuoka, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+shizuokaCases.push(
+  { name: '静岡:生活保護世帯=0', muni: shizuoka, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '静岡:非課税世帯=0', muni: shizuoka, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '静岡:境界 所得割1→D1=8500', muni: shizuoka, input: { father: { shotokuwari: 1 } }, expected: { monthly: 8500, level: 4 } },
+  { name: '静岡:境界 48,599→D1=8500', muni: shizuoka, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 8500, level: 4 } },
+  { name: '静岡:境界 48,600→D2=13300', muni: shizuoka, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 13300, level: 5 } },
+  { name: '静岡:境界 60,000→D3=14800', muni: shizuoka, input: { father: { shotokuwari: 60000 } }, expected: { monthly: 14800, level: 6 } },
+  { name: '静岡:境界 67,000→D4=17500', muni: shizuoka, input: { father: { shotokuwari: 67000 } }, expected: { monthly: 17500, level: 7 } },
+  { name: '静岡:境界 77,100→D4=17500', muni: shizuoka, input: { father: { shotokuwari: 77100 } }, expected: { monthly: 17500, level: 7 } },
+  { name: '静岡:境界 77,101→D5=20500', muni: shizuoka, input: { father: { shotokuwari: 77101 } }, expected: { monthly: 20500, level: 8 } },
+  { name: '静岡:境界 97,000→D6=25500', muni: shizuoka, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 25500, level: 9 } },
+  { name: '静岡:境界 115,000→D7=31500', muni: shizuoka, input: { father: { shotokuwari: 115000 } }, expected: { monthly: 31500, level: 10 } },
+  { name: '静岡:境界 133,000→D8=32500', muni: shizuoka, input: { father: { shotokuwari: 133000 } }, expected: { monthly: 32500, level: 11 } },
+  { name: '静岡:境界 169,000→D9=39000', muni: shizuoka, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 39000, level: 12 } },
+  { name: '静岡:境界 189,000→D10=42000', muni: shizuoka, input: { father: { shotokuwari: 189000 } }, expected: { monthly: 42000, level: 13 } },
+  { name: '静岡:境界 199,000→D11=45000', muni: shizuoka, input: { father: { shotokuwari: 199000 } }, expected: { monthly: 45000, level: 14 } },
+  { name: '静岡:境界 211,000→D12=45000', muni: shizuoka, input: { father: { shotokuwari: 211000 } }, expected: { monthly: 45000, level: 15 } },
+  { name: '静岡:境界 247,000→D13=46500', muni: shizuoka, input: { father: { shotokuwari: 247000 } }, expected: { monthly: 46500, level: 16 } },
+  { name: '静岡:境界 301,000→D14=52000', muni: shizuoka, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 52000, level: 17 } },
+  { name: '静岡:境界 339,000→D15=55200', muni: shizuoka, input: { father: { shotokuwari: 339000 } }, expected: { monthly: 55200, level: 18 } },
+  { name: '静岡:境界 396,999→D15=55200', muni: shizuoka, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 55200, level: 18 } },
+  { name: '静岡:境界 397,000→D16=57200', muni: shizuoka, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 57200, level: 19 } },
+  { name: '静岡:母子・父子世帯等 境界 77,100→7000', muni: shizuoka, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 7000, level: 7 } },
+  { name: '静岡:母子・父子世帯等 境界 77,101→通常 D5=20500', muni: shizuoka, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 20500, level: 8 } },
+  { name: '静岡:母子・父子世帯等 均等割のみ=0', muni: shizuoka, input: { father: { shotokuwari: 0 }, hitorioya: true }, expected: { monthly: 0, level: 3 } },
+  { name: '静岡:6/8補正 税額通知 64,800→48,600→D2=13300', muni: shizuoka, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 13300, level: 5 } },
+  { name: '静岡:6/8補正 税額通知 529,300→396,975→D15=55200', muni: shizuoka, input: { father: { shotokuwari: 529300 }, isSeireiNotice: true }, expected: { monthly: 55200, level: 18 } },
+  { name: '静岡:第3子=0', muni: shizuoka, input: { father: { shotokuwari: 400000 }, childOrder: 3 }, expected: { monthly: 0 } },
+  { name: '静岡:高所得でも在園していない年上の子を数える（400,000・1人）→第2子 0', muni: shizuoka, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1629,6 +1707,7 @@ const CASES = [
   ...chibaCases,
   ...kawasakiCases,
   ...sendaiCases,
+  ...shizuokaCases,
 ];
 
 function main() {
