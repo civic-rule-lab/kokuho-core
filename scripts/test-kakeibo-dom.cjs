@@ -1190,6 +1190,32 @@ function expectHoikuMonthly(salary, bonus) { // テンプレ _juminOf→calcHoik
     clean();
   }
 
+  {
+    // ── 保育料の年齢の選択肢（2026-12-10・年齢区分 age2 の追加） ──
+    //   既存の市（2歳児クラスを分けない）は 1・2歳／0歳 のまま。2歳児クラスを分ける市（東大阪型＝freePolicy.ages）だけ 0・1歳／2歳 に差し替える。
+    const optsOf = (doc) => [...doc.getElementById('hoikuChildAge').options].map(o => `${o.value}:${o.textContent}${o.selected ? '*' : ''}`).join('|');
+    A(`保育の年齢: 既存の市は選択肢が変わらない（実際 ${optsOf(w.document)}）`, optsOf(w.document) === 'age1_2:1・2歳*|age0:0歳');
+    const hk2 = Object.assign({}, JSON.parse(fs.readFileSync(HOIKU_FIXTURE, 'utf8')), { freePolicy: { ages: ['age2'] } });
+    const domA = new JSDOM(html, { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://seido-keisan.jp/tokyo/testcity/kakeibo/' });
+    const wA = domA.window; const errsA = [];
+    wA.fetch = mkFetch({ '/data/municipalities/testcity/hoiku-2026.json': hk2 });
+    wA.addEventListener('error', e => errsA.push(String(e.error || e.message)));
+    await new Promise(r => { if (wA.document.readyState === 'complete') r(); else wA.addEventListener('load', r); });
+    for (let i = 0; i < 50 && wA.document.getElementById('hoikuBlock').style.display !== 'block'; i++) await new Promise(r => setTimeout(r, 10));
+    A(`保育の年齢（2歳無料の市）: 選択肢は 0・1歳／2歳（実際 ${optsOf(wA.document)}）`, optsOf(wA.document) === 'age1_2:0・1歳*|age2:2歳');
+    const setA = (id, v) => { const el = wA.document.getElementById(id); if (el) el.value = v; };
+    const runA = async (ageKey) => { setA('salary', '6000000'); setA('pension', ''); setA('age', '40'); setA('family', '1');
+      if (wA.document.getElementById('employment')) wA.document.getElementById('employment').value = 'kaishain';
+      wA.document.getElementById('hoikuOptIn').checked = true; setA('hoikuChildAge', ageKey); await wA.calcAll();
+      const heads = [...wA.document.getElementById('systems').innerHTML.matchAll(/ci-grp-head[^>]*>([^<]*)<span[^>]*>([^<]*)</g)].map(m => [m[1].trim(), m[2].trim()]);
+      return find(heads, '保育料（認可・0〜2歳）'); };
+    const cA1 = await runA('age1_2'), cA2 = await runA('age2');
+    A(`保育の年齢（2歳無料の市）: 0・1歳は表の額（${cA1 && cA1[1]}＝既存の市の同条件 ${hoiku1 && hoiku1[1]}）`, !!cA1 && !!hoiku1 && num(cA1[1]) > 0 && cA1[1] === hoiku1[1]);
+    A(`保育の年齢（2歳無料の市）: 2歳を選ぶと保育料は 0円（実際 ${cA2 && cA2[1]}）`, !!cA2 && num(cA2[1]) === 0);
+    A('保育の年齢（2歳無料の市）: JSランタイムエラーなし', errsA.length === 0);
+    if (errsA.length) console.log('  JSエラー:', errsA);
+  }
+
   console.log(`\n結果: ${pass} passed, ${fail} failed`);
   process.exitCode = fail > 0 ? 1 : 0;
 })().catch(e => { console.error('HARNESS ERROR:', e); process.exit(1); });
