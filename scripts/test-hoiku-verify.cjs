@@ -1445,6 +1445,71 @@ saitamaCases.push(
   { name: 'さいたま:高所得でも在園していない年上の子を数える（400,000・2人）→第3子 0', muni: saitama, input: { father: { shotokuwari: 400000 }, olderNotEnrolled: 2 }, expected: { monthly: 0 } },
 );
 
+// --- 実自治体: 東大阪市(27227) 利用者負担額表（2・3号認定）【令和8年度】 ---
+// 一般市（6/8 補正なし）。表の額は 0歳児・1歳児の欄。2歳児クラスは令和8年度から無料（freePolicy.ages=['age2']）。
+// 均等割のみの世帯は 03B（所得割課税額 48,600円未満）に入る。母子（父子）世帯・在宅障害児（者）のいる世帯= 03A（48,600円未満）・D01A（77,101円未満）は 6,520・第2子 0。
+// D01(97,000円未満)は 57,700 と 77,101 で分けてある（level 4〜6。通常の額は同じ）。
+// 期待値は「令和8年度保育施設案内」の利用者負担額表【令和8年度】から直接読んだ額（データファイルは市のページ掲載の額表 PDF から作っており、写していない）。
+// 出典: https://www.city.higashiosaka.lg.jp/kosodate/cmsfiles/contents/0000015/15515/sisetuannai8.pdf (2026-12-10 取得)
+const higashiosaka = JSON.parse(fs.readFileSync(
+  path.resolve(__dirname, '../data/municipalities/higashiosaka/hoiku-2026.json'), 'utf8'));
+// [所得割の合算額, level, 第1子 標準, 第1子 短時間, 第2子 標準, 第2子 短時間, ひとり親等 標準, ひとり親等 短時間]（表の各行の範囲内の 1 点）
+const HIGASHIOSAKA_TABLE = [
+  [0, 3, 14130, 13990, 7060, 6990, 6520, 6520],
+  [30000, 3, 14130, 13990, 7060, 6990, 6520, 6520],
+  [50000, 4, 21750, 21460, 10870, 10730, 6520, 6520],
+  [60000, 5, 21750, 21460, 10870, 10730, 6520, 6520],
+  [90000, 6, 21750, 21460, 10870, 10730, null, null],
+  [120000, 7, 32260, 31820, 16130, 15910, null, null],
+  [200000, 8, 44220, 43570, 22110, 21780, null, null],
+  [350000, 9, 58000, 57130, 29000, 28560, null, null],
+  [400000, 10, 75400, 74240, 37700, 37120, null, null],
+];
+const higashiosakaCases = [];
+for (const [idx, level, std, sh, c2std, c2sh, hStd, hSh] of HIGASHIOSAKA_TABLE) {
+  const f = { father: { shotokuwari: idx } };
+  higashiosakaCases.push({ name: `東大阪:所得割${idx} 第1子 標準=${std}`, muni: higashiosaka, input: { ...f }, expected: { monthly: std, level } });
+  higashiosakaCases.push({ name: `東大阪:所得割${idx} 第1子 短時間=${sh}`, muni: higashiosaka, input: { ...f, timeType: 'short' }, expected: { monthly: sh, level } });
+  higashiosakaCases.push({ name: `東大阪:所得割${idx} 第2子 標準=${c2std}`, muni: higashiosaka, input: { ...f, childOrder: 2 }, expected: { monthly: c2std } });
+  higashiosakaCases.push({ name: `東大阪:所得割${idx} 第2子 短時間=${c2sh}`, muni: higashiosaka, input: { ...f, childOrder: 2, timeType: 'short' }, expected: { monthly: c2sh } });
+  higashiosakaCases.push({ name: `東大阪:所得割${idx} 第3子=0`, muni: higashiosaka, input: { ...f, childOrder: 3 }, expected: { monthly: 0 } });
+  if (hStd != null) {
+    higashiosakaCases.push({ name: `東大阪:ひとり親等 所得割${idx} 第1子 標準=${hStd}`, muni: higashiosaka, input: { ...f, hitorioya: true }, expected: { monthly: hStd, level } });
+    higashiosakaCases.push({ name: `東大阪:ひとり親等 所得割${idx} 第1子 短時間=${hSh}`, muni: higashiosaka, input: { ...f, hitorioya: true, timeType: 'short' }, expected: { monthly: hSh, level } });
+    higashiosakaCases.push({ name: `東大阪:ひとり親等 所得割${idx} 第2子=0`, muni: higashiosaka, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: 0 } });
+  } else {
+    higashiosakaCases.push({ name: `東大阪:ひとり親等 所得割${idx}(77,101以上) 第1子=通常の額${std}`, muni: higashiosaka, input: { ...f, hitorioya: true }, expected: { monthly: std, level } });
+    higashiosakaCases.push({ name: `東大阪:ひとり親等 所得割${idx}(77,101以上) 第2子=${c2std}`, muni: higashiosaka, input: { ...f, hitorioya: true, childOrder: 2 }, expected: { monthly: c2std } });
+  }
+}
+higashiosakaCases.push(
+  { name: '東大阪:生活保護世帯=0', muni: higashiosaka, input: { seikatsuhogo: true }, expected: { monthly: 0, level: 1 } },
+  { name: '東大阪:非課税世帯=0', muni: higashiosaka, input: { hikazei: true }, expected: { monthly: 0, level: 2 } },
+  { name: '東大阪:均等割のみ→03B=14130', muni: higashiosaka, input: { father: { shotokuwari: 0 }, kintowariOnly: true }, expected: { monthly: 14130, level: 3 } },
+  { name: '東大阪:境界 48,599→03B=14130', muni: higashiosaka, input: { father: { shotokuwari: 48599 } }, expected: { monthly: 14130, level: 3 } },
+  { name: '東大阪:境界 48,600→D01B=21750', muni: higashiosaka, input: { father: { shotokuwari: 48600 } }, expected: { monthly: 21750, level: 4 } },
+  { name: '東大阪:境界 96,999→D01=21750', muni: higashiosaka, input: { father: { shotokuwari: 96999 } }, expected: { monthly: 21750, level: 6 } },
+  { name: '東大阪:境界 97,000→D02=32260', muni: higashiosaka, input: { father: { shotokuwari: 97000 } }, expected: { monthly: 32260, level: 7 } },
+  { name: '東大阪:境界 168,999→D02=32260', muni: higashiosaka, input: { father: { shotokuwari: 168999 } }, expected: { monthly: 32260, level: 7 } },
+  { name: '東大阪:境界 169,000→D03=44220', muni: higashiosaka, input: { father: { shotokuwari: 169000 } }, expected: { monthly: 44220, level: 8 } },
+  { name: '東大阪:境界 300,999→D03=44220', muni: higashiosaka, input: { father: { shotokuwari: 300999 } }, expected: { monthly: 44220, level: 8 } },
+  { name: '東大阪:境界 301,000→D04=58000', muni: higashiosaka, input: { father: { shotokuwari: 301000 } }, expected: { monthly: 58000, level: 9 } },
+  { name: '東大阪:境界 396,999→D04=58000', muni: higashiosaka, input: { father: { shotokuwari: 396999 } }, expected: { monthly: 58000, level: 9 } },
+  { name: '東大阪:境界 397,000→D05=75400', muni: higashiosaka, input: { father: { shotokuwari: 397000 } }, expected: { monthly: 75400, level: 10 } },
+  { name: '東大阪:母子世帯等 境界 48,599→03A=6520', muni: higashiosaka, input: { father: { shotokuwari: 48599 }, hitorioya: true }, expected: { monthly: 6520, level: 3 } },
+  { name: '東大阪:母子世帯等 境界 77,100→D01A=6520', muni: higashiosaka, input: { father: { shotokuwari: 77100 }, hitorioya: true }, expected: { monthly: 6520, level: 5 } },
+  { name: '東大阪:母子世帯等 境界 77,101→通常 D01=21750', muni: higashiosaka, input: { father: { shotokuwari: 77101 }, hitorioya: true }, expected: { monthly: 21750, level: 6 } },
+  { name: '東大阪:6/8補正はしない（一般市）64,800→D01=21750', muni: higashiosaka, input: { father: { shotokuwari: 64800 }, isSeireiNotice: true }, expected: { monthly: 21750, level: 5 } },
+  { name: '東大阪:D01B(50,000) 在園していない年上の子1人→年齢制限なしで第2子=10870', muni: higashiosaka, input: { father: { shotokuwari: 50000 }, olderNotEnrolled: 1 }, expected: { monthly: 10870 } },
+  { name: '東大阪:D01(60,000) 在園していない年上の子1人→数えない 第1子=21750', muni: higashiosaka, input: { father: { shotokuwari: 60000 }, olderNotEnrolled: 1 }, expected: { monthly: 21750, level: 5 } },
+  { name: '東大阪:D01A(60,000・母子世帯等) 在園していない年上の子1人→第2子=0', muni: higashiosaka, input: { father: { shotokuwari: 60000 }, hitorioya: true, olderNotEnrolled: 1 }, expected: { monthly: 0 } },
+  { name: '東大阪:2歳児クラス D05(400,000)→無料 0', muni: higashiosaka, input: { father: { shotokuwari: 400000 }, age: 'age2' }, expected: { monthly: 0 } },
+  { name: '東大阪:2歳児クラス 03B(30,000)・短時間→無料 0', muni: higashiosaka, input: { father: { shotokuwari: 30000 }, age: 'age2', timeType: 'short' }, expected: { monthly: 0 } },
+  { name: '東大阪:2歳児クラス D02(120,000)・第2子→無料 0', muni: higashiosaka, input: { father: { shotokuwari: 120000 }, age: 'age2', childOrder: 2 }, expected: { monthly: 0 } },
+  { name: '東大阪:0・1歳児クラス（age1_2 を明示）D05(400,000)→75400', muni: higashiosaka, input: { father: { shotokuwari: 400000 }, age: 'age1_2' }, expected: { monthly: 75400, level: 10 } },
+  { name: '東大阪:0歳児クラス（age0）D03(200,000)→0・1歳の額 44220', muni: higashiosaka, input: { father: { shotokuwari: 200000 }, age: 'age0' }, expected: { monthly: 44220, level: 8 } },
+);
+
 // --- 実自治体: 浜松市(22130) 3号認定 3歳未満児 ---
 // 政令市。第2子=明示実額・第3子0。母子世帯等(ひとり親)=階層3-8a(≤77,101)別額・第2子0。階層8を77,101/84,900で分割(境界食い違い)。
 const hamamatsu = JSON.parse(fs.readFileSync(
@@ -1852,6 +1917,7 @@ const CASES = [
   ...shizuokaCases,
   ...kitakyushuCases,
   ...saitamaCases,
+  ...higashiosakaCases,
 ];
 
 function main() {
