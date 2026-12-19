@@ -204,6 +204,39 @@ async function openPage(rel, url, errs) {
     A(`新潟: 中学生以下の兄姉1人を入れると「1人目に数えて第2子」で計算する（年収 ${hitG && hitG / 10000}万）`, !!hitG);
   }
 
+  // 年齢の選択欄（2026-12-10・年齢区分 age2 の追加）: 既存の市は表示が変わらず、2歳児クラスを分ける市だけ選択肢が変わる
+  {
+    const optsOf = (doc) => { const e = doc.getElementById('age'); return e && e.tagName === 'SELECT' ? [...e.options].map(o => `${o.value}:${o.textContent}${o.selected ? '*' : ''}`).join('|') : (e ? `hidden:${e.value}` : 'none'); };
+    const src = pageHtml('kanagawa/yokohama/hoiku/index.html');
+    const re = /const HOIKU_DATA = [\s\S]*?; const CITY_SLUG = /;
+    const openWith = async (muni) => {
+      const dm = new JSDOM(src.replace(re, () => 'const HOIKU_DATA = ' + JSON.stringify(muni) + '; const CITY_SLUG = '), { runScripts: 'dangerously', pretendToBeVisual: true, url: 'https://seido-keisan.jp/kanagawa/yokohama/hoiku/' });
+      dm.window.addEventListener('error', e => errs.push(String(e.error || e.message)));
+      await new Promise(r => { if (dm.window.document.readyState === 'complete') r(); else dm.window.addEventListener('load', r); });
+      return dm.window;
+    };
+    // 0歳別額を持つ市（いま有償の市には無いので、横浜のデータの1階層に 0歳別額を足した版で見る）: 表示は改修前と同じ 0歳／1・2歳
+    const M0 = JSON.parse(JSON.stringify(M));
+    const b0 = M0.brackets.find(x => !x.criteria);
+    const set0 = b0.facility ? b0.facility[Object.keys(b0.facility)[0]] : b0;
+    set0.byAge = { age0: { standard: set0.standard, short: set0.short } };
+    const w0 = await openWith(M0);
+    A(`0歳別額の市: 年齢の選択肢は従来どおり 0歳／1・2歳（実際 ${optsOf(w0.document)}）`, optsOf(w0.document) === 'age0:0歳|age1_2:1・2歳*');
+    A(`横浜（年齢で分けない）: 年齢の選択欄は出さない（実際 ${optsOf(d)}）`, optsOf(d) === 'hidden:age1_2');
+    // 横浜のページのデータに「2歳児クラスは無料」（freePolicy.ages）を足した版を開く（東大阪型の表示と結線）
+    const M2 = Object.assign({}, M, { freePolicy: { ages: ['age2'] } });
+    A('2歳無料: ページの HOIKU_DATA 宣言を差し替えられる（宣言の形が変わっていない）', re.test(src));
+    const w2 = await openWith(M2);
+    const d2 = w2.document, sv = (id, v) => { const e = d2.getElementById(id); if (e) e.value = v; };
+    A(`2歳無料: 年齢の選択肢は 0・1歳／2歳（実際 ${optsOf(d2)}）`, optsOf(d2) === 'age1_2:0・1歳*|age2:2歳');
+    const run2 = (age) => { w2.hoikuTab('salary'); sv('fatherSalary', '6000000'); sv('motherSalary', ''); sv('enrolledOlder', '0'); sv('age', age); w2.hoikuCalc();
+      const t = d2.getElementById('result').textContent.replace(/\s+/g, ' '); const mo = t.match(/保育料（月額）\s*([\d,]+) 円/); return { monthly: mo ? Number(mo[1].replace(/,/g, '')) : null, text: t }; };
+    const r1 = run2('age1_2'), r2 = run2('age2');
+    const base1 = run({ father: 6000000 });
+    A(`2歳無料: 0・1歳は表の額のまま（${r1.monthly}円＝無料の指定が無いページと同じ ${base1.monthly}円）`, r1.monthly > 0 && r1.monthly === base1.monthly);
+    A(`2歳無料: 2歳を選ぶと 0円で、理由に「2歳児クラスは無料」と出る（実際 ${r2.monthly}円）`, r2.monthly === 0 && /無償化: 2歳児クラスは無料/.test(r2.text) && !/第\d+階層/.test(r2.text));
+  }
+
   A('JSランタイムエラーなし', errs.length === 0);
   if (errs.length) console.log('  JSエラー:', errs);
   console.log(`\n結果: ${pass} passed, ${fail} failed`);

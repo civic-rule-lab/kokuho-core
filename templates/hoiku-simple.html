@@ -168,8 +168,12 @@ __OPERATOR_FOOTER__
 
     // 児童・保育
     html+='<div class="sec">お子さんと保育</div>';
-    if(has0saiRate()){
-      html+='<label for="age">お子さんの年齢 <span class="hint">クラス年齢（4月1日時点の年齢）</span></label><select id="age" data-step="4"><option value="age0">0歳</option><option value="age1_2" selected>1・2歳</option></select>';
+    // 年齢の選択肢は市の表が年齢で額を分けているときだけ出す（js/core/hoiku.js の hoikuAgeOptions。0歳別額／2歳児クラス無料 など）
+    var ageOpts=(typeof hoikuAgeOptions==="function")?hoikuAgeOptions(M):(has0saiRate()?[{key:"age0",label:"0歳"},{key:"age1_2",label:"1・2歳"}]:null);
+    if(ageOpts){
+      html+='<label for="age">お子さんの年齢 <span class="hint">クラス年齢（4月1日時点の年齢）</span></label><select id="age" data-step="4">';
+      ageOpts.forEach(function(o){ html+='<option value="'+esc(o.key)+'"'+(o.key==="age1_2"?" selected":"")+'>'+esc(o.label)+'</option>'; });
+      html+='</select>';
     }else{
       html+='<input type="hidden" id="age" value="age1_2">';
     }

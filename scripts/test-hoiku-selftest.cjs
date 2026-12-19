@@ -5,7 +5,7 @@
 // アサーション本体は分離前と同一（hoiku.js 338-423行をそのまま移設）。
 // 実行: node scripts/test-hoiku-selftest.cjs
 'use strict';
-const { calcHoiku, resolveIndex, validateBrackets, pickFiscalYear } = require('../js/core/hoiku.js');
+const { calcHoiku, resolveIndex, validateBrackets, pickFiscalYear, hoikuAgeOptions } = require('../js/core/hoiku.js');
 
 function runSelfTest() {
   let pass = 0, fail = 0;
@@ -143,6 +143,55 @@ function runSelfTest() {
     eq('[X252] olderNotEnrolled が負は RangeError', err(Q(30000, { olderNotEnrolled: -1 })), 'RangeError');
     eq('[X252] olderNotEnrolled が文字列は TypeError', err(Q(30000, { olderNotEnrolled: '1' })), 'TypeError');
     eq('[X252] validateBrackets は不明な countScope を拒む', validateBrackets(Object.assign({}, cityA, { multiChild: { countScope: 'everyone' } })).some((m) => /countScope/.test(m)), true);
+  }
+
+  // 年齢区分 age2（2歳児クラス）と年齢区分の無償化（freePolicy.ages）。2026-12-10 追加（東大阪型: 2歳児クラスは無料）
+  {
+    console.log('\n--- 年齢区分 age2・年齢区分の無償化 ---');
+    const base = {
+      citySlug: 'test-age2', system: 'hoiku', year: 2026, status: 'verified', multiChild: { second: 0.5 },
+      brackets: [
+        { level: 1, criteria: 'seikatsuhogo', standard: 0, short: 0 },
+        { level: 2, criteria: 'hikazei', standard: 0, short: 0 },
+        { level: 3, maxShotokuwari: 96999, standard: 21750, short: 21460, child2: { standard: 10870, short: 10730 } },
+        { level: 4, standard: 75400, short: 74240, child2: { standard: 37700, short: 37120 } },
+      ],
+    };
+    const free2 = Object.assign({}, base, { freePolicy: { ages: ['age2'] } });
+    const byAge2 = Object.assign({}, base, { brackets: base.brackets.map((b) => (b.level === 3 ? Object.assign({}, b, { byAge: { age2: { standard: 18000, short: 17700 } } }) : b)) });
+    const Q = (idx, extra) => Object.assign({ father: { shotokuwari: idx } }, extra || {});
+    // 2歳を分けない市: age2 は age1_2 と同じ額（既存の市の結果は変わらない）
+    eq('[age2] 分けない市: age2 = age1_2（第1子）', calcHoiku(Q(50000, { age: 'age2' }), base).monthly, calcHoiku(Q(50000, { age: 'age1_2' }), base).monthly);
+    eq('[age2] 分けない市: age2 の額', calcHoiku(Q(50000, { age: 'age2' }), base).monthly, 21750);
+    eq('[age2] 分けない市: age2 = age1_2（第2子・短時間）', calcHoiku(Q(50000, { age: 'age2', childOrder: 2, timeType: 'short' }), base).monthly, 10730);
+    eq('[age2] 分けない市: 年齢の選択欄は出さない', hoikuAgeOptions(base), null);
+    // 2歳児クラス無料の市
+    const f = calcHoiku(Q(500000, { age: 'age2' }), free2);
+    eq('[age2] 無料の市: 2歳は最上段の所得でも 0円', [f.monthly, f.level, f.free, f.freeByAge], [0, null, true, true]);
+    eq('[age2] 無料の市: 理由', f.reason, '無償化: 2歳児クラスは無料');
+    eq('[age2] 無料の市: breakdown は通常経路と同じ形', f.breakdown, { index: 0, base: 0, firstFinal: 0, childOrder: 1, monthly: 0 });
+    eq('[age2] 無料の市: 0・1歳は表の額', calcHoiku(Q(500000, { age: 'age1_2' }), free2).monthly, 75400);
+    eq('[age2] 無料の市: 年齢を渡さなければ 0・1歳の額（既定 age1_2）', calcHoiku(Q(500000), free2).monthly, 75400);
+    eq('[age2] 無料の市: 0・1歳の第2子は実額', calcHoiku(Q(500000, { childOrder: 2 }), free2).monthly, 37700);
+    eq('[age2] 無料の市: 生活保護は従来どおり level 1', calcHoiku({ seikatsuhogo: true, age: 'age2' }, free2).level, 1);
+    eq('[age2] 無料の市: 選択肢は 0・1歳／2歳', hoikuAgeOptions(free2), [{ key: 'age1_2', label: '0・1歳' }, { key: 'age2', label: '2歳' }]);
+    const errF = (x) => { try { calcHoiku(x, free2); return 'no-error'; } catch (e) { return e.constructor.name; } };
+    eq('[age2] 無料の年齢でも所得割が文字列なら TypeError', errF({ age: 'age2', father: { shotokuwari: '100' } }), 'TypeError');
+    eq('[age2] 無料の年齢でも childOrder 0 は RangeError', errF({ age: 'age2', childOrder: 0, father: { shotokuwari: 100 } }), 'RangeError');
+    eq('[age2] 未知の年齢 age3 は RangeError', errF({ age: 'age3', father: { shotokuwari: 100 } }), 'RangeError');
+    // 2歳だけ別額の市（byAge.age2）
+    const b2 = calcHoiku(Q(50000, { age: 'age2' }), byAge2);
+    eq('[age2] 別額の市: 2歳は byAge の額・理由は 2歳別額', [b2.monthly, b2.reason], [18000, '2歳別額']);
+    eq('[age2] 別額の市: 1歳は基本額', calcHoiku(Q(50000, { age: 'age1_2' }), byAge2).monthly, 21750);
+    eq('[age2] 別額の市: 選択肢は 0・1歳／2歳', hoikuAgeOptions(byAge2).map((o) => o.key + ':' + o.label), ['age1_2:0・1歳', 'age2:2歳']);
+    // 0歳だけ別額（大田型・従来の表示）と、0歳も2歳も別
+    eq('[age2] 0歳別額だけの市: 選択肢は従来どおり 0歳／1・2歳', hoikuAgeOptions(cityA).map((o) => o.key + ':' + o.label), ['age0:0歳', 'age1_2:1・2歳']);
+    eq('[age2] 0歳別額＋2歳無料: 選択肢は 0歳／1歳／2歳', hoikuAgeOptions(Object.assign({}, cityA, { freePolicy: { ages: ['age2'] } })).map((o) => o.key + ':' + o.label), ['age0:0歳', 'age1_2:1歳', 'age2:2歳']);
+    // 検証
+    eq('[age2] validateBrackets: 正しい freePolicy.ages は通る', validateBrackets(free2), []);
+    eq('[age2] validateBrackets: 不明な年齢キーを拒む', validateBrackets(Object.assign({}, base, { freePolicy: { ages: ['age3'] } })).some((m) => /freePolicy\.ages/.test(m)), true);
+    eq('[age2] validateBrackets: 空の ages を拒む', validateBrackets(Object.assign({}, base, { freePolicy: { ages: [] } })).some((m) => /freePolicy\.ages/.test(m)), true);
+    eq('[age2] validateBrackets: byAge の綴り違いを拒む', validateBrackets(Object.assign({}, base, { brackets: base.brackets.map((b) => (b.level === 3 ? Object.assign({}, b, { byAge: { age_2: 0 } }) : b)) })).some((m) => /byAge のキー/.test(m)), true);
   }
 
   console.log(`\n結果: ${pass} passed, ${fail} failed`);
