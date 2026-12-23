@@ -4,7 +4,8 @@
  *
  * 期待値はすべて手計算（各ケースのコメントに途中の式を書く）。エンジンの出力を期待値に使わない。
  * 対象: 2026年中の寄附 ＝ 住民税 令和9年度分（fiscalYear 2027）・所得税 令和8年分。
- * 制度値の出典は data/national/furusato-2027.json の meta。
+ *       末尾の「2027年中の寄附」の節だけ、住民税 令和10年度分（data/national/furusato-2028.json）。
+ * 制度値の出典は data/national/furusato-2027.json・furusato-2028.json の meta。
  *
  * 実行: node scripts/test-furusato.cjs
  */
@@ -255,6 +256,74 @@ eq('所得税率: 課税所得 0 → 0', furusatoMarginalShotokuRate(0, taxTable
   eq('[F-1] 不整合な率（区分0に10%）で自己負担 ≥ 0（旧 −867）', r.selfBurden >= 0 && r.totalDeduction <= r.donation, true);
   const g = calcFurusatoBreakdown(58186, { incomeLevy: 238500, ratio: { percent: 84.895, units: 84895, band: 0 }, shotokuMarginalRate: 0.05, totalIncome: 3560000, shotokuTaxable: 3000000 }, data);
   eq('[F-1] 整合した率（5%）は従来どおり自己負担 2,001', g.selfBurden, 2001);
+}
+
+// ── 2027年中の寄附（令和10年度分）: 特例控除額の定額の上限 193万円 ─────────────
+// 上限は「所得割額 × 20%」と 1,930,000円 の低い方（地方税法 第37条の2第11項・第314条の7第11項 各ただし書）。
+// 所得割額 9,650,000円 で 20% がちょうど 1,930,000円。それ以下の人は 2026年中の寄附と同じ結果になる。
+{
+  const data28 = require(path.join(ROOT, 'data/national/furusato-2028.json'));
+  // 制度値の比較: 上限と meta（と表の出典の説明）以外は 2026年中の寄附の制度値と同じ
+  const strip = (o) => { const c = JSON.parse(JSON.stringify(o)); delete c.meta; delete c.specialCapMax; delete c.humanDiffTable._source; delete c.humanDiffTable._note; return JSON.stringify(c); };
+  eq('2027年: 制度値は specialCapMax と meta 以外、2026年中の寄附と同じ', strip(data28), strip(data));
+  eq('2027年: meta の年（寄附 2027・所得税 2027・住民税 2028）', [data28.meta.donationYear, data28.meta.shotokuYear, data28.meta.juminFiscalYear].join('/'), '2027/2027/2028');
+  eq('2027年: 上限の合計 1,930,000', data28.specialCapMax.total, 1930000);
+  eq('2027年: 上限の内訳の和（道府県 772,000 ＋ 市町村 1,158,000）', data28.specialCapMax.pref + data28.specialCapMax.city, 1930000);
+  eq('2027年: 上限の内訳の和（指定都市 386,000 ＋ 1,544,000）', data28.specialCapMax.designatedPref + data28.specialCapMax.designatedCity, 1930000);
+  eq('2026年の制度値には specialCapMax が無い', data.specialCapMax, undefined);
+
+  // 割合の基準額が 4,000万円超（44.055%）になる入力。人的控除差 50,000・所得税の基礎控除 0（合計所得 2,500万円超）
+  const inp = (incomeLevy) => ({ incomeLevy, taxableIncome: 100000000, humanDeductionDiff: 50000, shotokuBasicDeduction: 0 });
+
+  // 一般の人（A と同じ入力）: 上限に掛からず、2026年中の寄附と同じ 58,187
+  const a28 = calcFurusatoLimit({ incomeLevy: 238500, taxableIncome: 2410000, humanDeductionDiff: 50000, shotokuBasicDeduction: 1040000 }, data28);
+  eq('2027年 A 単身500万: 上限額は 2026年と同じ 58,187', a28.limit, 58187);
+  eq('2027年 A 単身500万: 定額の上限には掛からない', a28.specialCapByMax, false);
+
+  // 所得割 9,650,000（20% ＝ 1,930,000 ちょうど）: 掛からない。
+  //   上限額 ＝ floor(1,930,000×100000/44055) ＋ 2,000 ＝ floor(4,380,887.52…) ＋ 2,000 ＝ 4,382,887
+  const e26 = calcFurusatoLimit(inp(9650000), data), e28 = calcFurusatoLimit(inp(9650000), data28);
+  eq('2027年 所得割 965万ちょうど: 特例分の上限 1,930,000', e28.specialCap, 1930000);
+  eq('2027年 所得割 965万ちょうど: 上限額 4,382,887', e28.limit, 4382887);
+  eq('2027年 所得割 965万ちょうど: 2026年と同じ上限額', e28.limit, e26.limit);
+  eq('2027年 所得割 965万ちょうど: 定額の上限で止まっていない', e28.specialCapByMax, false);
+
+  // 所得割 9,651,000（20% ＝ 1,930,200）: 1,930,000 で止まる。
+  //   2026年: floor(1,930,200×100000/44055) ＋ 2,000 ＝ floor(4,381,341.50…) ＋ 2,000 ＝ 4,383,341
+  const o26 = calcFurusatoLimit(inp(9651000), data), o28 = calcFurusatoLimit(inp(9651000), data28);
+  eq('2026年 所得割 965.1万: 特例分の上限は 20% の 1,930,200', o26.specialCap, 1930200);
+  eq('2026年 所得割 965.1万: 上限額 4,383,341', o26.limit, 4383341);
+  eq('2026年の戻り値に specialCapByMax は無い（形を変えない）', 'specialCapByMax' in o26, false);
+  eq('2027年 所得割 965.1万: 特例分の上限は 1,930,000 で止まる', o28.specialCap, 1930000);
+  eq('2027年 所得割 965.1万: 上限額 4,382,887', o28.limit, 4382887);
+  eq('2027年 所得割 965.1万: 定額の上限で止まった', o28.specialCapByMax, true);
+
+  // 所得割 14,585,000（20% ＝ 2,917,000）: 2026年は floor(2,917,000×100000/44055) ＋ 2,000 ＝ floor(6,621,268.87…) ＋ 2,000 ＝ 6,623,268
+  const h26 = calcFurusatoLimit(inp(14585000), data), h28 = calcFurusatoLimit(inp(14585000), data28);
+  eq('2026年 所得割 1,458.5万: 上限額 6,623,268', h26.limit, 6623268);
+  eq('2027年 所得割 1,458.5万: 上限額は 4,382,887 で頭打ち', h28.limit, 4382887);
+
+  // 上限額 4,382,887 を寄附したときの内訳（所得税率 45%・総所得金額等 1億5,000万円）: 対象額 4,380,887
+  //   所得税 floor(4,380,887×0.45×1.021) ＝ floor(2,012,798.53…) ＝ 2,012,798
+  //   基本分 floor(438,088.7) ＝ 438,088、特例分 min(floor(4,380,887×0.44055) ＝ 1,929,999, 1,930,000) ＝ 1,929,999
+  //   合計 4,380,885 → 自己負担 2,002
+  const ctx = { incomeLevy: 14585000, ratio: h28.ratio, shotokuMarginalRate: 0.45, totalIncome: 150000000 };
+  const b = calcFurusatoBreakdown(h28.limit, ctx, data28);
+  eq('2027年 内訳(上限額): 所得税', b.shotoku, 2012798);
+  eq('2027年 内訳(上限額): 住民税 基本分', b.juminBasic, 438088);
+  eq('2027年 内訳(上限額): 住民税 特例分（1,930,000 以下）', b.juminSpecial, 1929999);
+  eq('2027年 内訳(上限額): 自己負担', b.selfBurden, 2002);
+
+  // 上限額より多い寄附（1,000万円）: 対象額 9,998,000。特例分は 1,930,000 のまま、基本分と所得税は増える。
+  //   所得税 floor(9,998,000×0.45945) ＝ floor(4,593,581.1) ＝ 4,593,581、基本分 999,800、特例分 1,930,000
+  //   合計 7,523,381 → 自己負担 2,476,619
+  const b2 = calcFurusatoBreakdown(10000000, ctx, data28);
+  eq('2027年 内訳(1,000万円): 特例分は 1,930,000 のまま', b2.juminSpecial, 1930000);
+  eq('2027年 内訳(1,000万円): 基本分は増える（999,800）', b2.juminBasic, 999800);
+  eq('2027年 内訳(1,000万円): 所得税', b2.shotoku, 4593581);
+  eq('2027年 内訳(1,000万円): 自己負担', b2.selfBurden, 2476619);
+  // 同じ寄附を 2026年中にした場合: 特例分は所得割の 20% ＝ 2,917,000 まで
+  eq('2026年 内訳(1,000万円): 特例分は所得割の20%の 2,917,000', calcFurusatoBreakdown(10000000, ctx, data).juminSpecial, 2917000);
 }
 
 console.log(`\n結果: ${pass} passed, ${fail} failed`);
