@@ -50,8 +50,8 @@
       ],
       "fileCount": 1470,
       "statusCount": {
-        "inferred": 1007,
-        "verified": 463
+        "inferred": 989,
+        "verified": 481
       }
     },
     {
@@ -94,9 +94,9 @@
   "counts": {
     "municipalities": 1734,
     "files": 8480,
-    "warnings": 1009,
+    "warnings": 991,
     "warningsByKind": {
-      "file_not_in_registry_systems": 1009
+      "file_not_in_registry_systems": 991
     }
   },
   "municipalities": [
@@ -79617,6 +79617,7 @@
       "page": "/kyoto/maizuru/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -79649,9 +79650,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/maizuru/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -79692,6 +79693,7 @@
       "page": "/kyoto/ayabe/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -79724,9 +79726,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/ayabe/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -79767,6 +79769,7 @@
       "page": "/kyoto/uji/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -79799,9 +79802,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/uji/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -79842,6 +79845,7 @@
       "page": "/kyoto/miyazu/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -79874,9 +79878,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/miyazu/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -79917,6 +79921,7 @@
       "page": "/kyoto/kameoka/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -79949,9 +79954,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kameoka/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -79992,6 +79997,7 @@
       "page": "/kyoto/joyo/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80024,9 +80030,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/joyo/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80067,6 +80073,7 @@
       "page": "/kyoto/muko/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80099,9 +80106,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/muko/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80142,6 +80149,7 @@
       "page": "/kyoto/nagaokakyo/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80174,9 +80182,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/nagaokakyo/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80292,6 +80300,7 @@
       "page": "/kyoto/kyotanabe/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80324,9 +80333,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kyotanabe/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80367,6 +80376,7 @@
       "page": "/kyoto/kyotango/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80399,9 +80409,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kyotango/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80442,6 +80452,7 @@
       "page": "/kyoto/nantan/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80474,9 +80485,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/nantan/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80517,6 +80528,7 @@
       "page": "/kyoto/kizugawa/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80549,9 +80561,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kizugawa/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80667,6 +80679,7 @@
       "page": "/kyoto/kumiyama/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80699,9 +80712,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kumiyama/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80742,6 +80755,7 @@
       "page": "/kyoto/ide/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80774,9 +80788,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/ide/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -80817,6 +80831,7 @@
       "page": "/kyoto/ujitawara/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -80849,9 +80864,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/ujitawara/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -81042,6 +81057,7 @@
       "page": "/kyoto/seika/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -81074,9 +81090,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/seika/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -81192,6 +81208,7 @@
       "page": "/kyoto/kyotamba/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -81224,9 +81241,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/kyotamba/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -81267,6 +81284,7 @@
       "page": "/kyoto/ine/",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
@@ -81299,9 +81317,9 @@
           "system": "jumin",
           "fiscalYear": 2026,
           "url": "/data/municipalities/ine/jumin-2026.json",
-          "listed": false,
+          "listed": true,
           "schemaVersion": "1.0",
-          "status": "inferred",
+          "status": "verified",
           "verifiedAt": null,
           "validFrom": null,
           "validUntil": null,
@@ -128710,12 +128728,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "ayabe",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "azumino",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -129604,12 +129616,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "ide",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "iga",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -129761,12 +129767,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "inazawa",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "ine",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -129970,12 +129970,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "joyo",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "kadogawa",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -130061,12 +130055,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "kamaishi",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "kameoka",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -130696,12 +130684,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "kizugawa",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "kobayashi",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -130930,12 +130912,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "kumiyama",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "kunimi",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -131026,31 +131002,7 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "kyotamba",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "kyotanabe",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "kyotango",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "maebashi",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "maizuru",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -131536,12 +131488,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "miyazu",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "miyoshi",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -131644,12 +131590,6 @@
     },
     {
       "kind": "file_not_in_registry_systems",
-      "citySlug": "muko",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
       "citySlug": "munakata",
       "file": "jumin-2026.json",
       "system": "jumin"
@@ -131711,12 +131651,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "naganohara",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "nagaokakyo",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -131885,12 +131819,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "nankoku",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "nantan",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -132737,12 +132665,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "saza",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "seika",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
@@ -133991,18 +133913,6 @@
     {
       "kind": "file_not_in_registry_systems",
       "citySlug": "uenohara",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "uji",
-      "file": "jumin-2026.json",
-      "system": "jumin"
-    },
-    {
-      "kind": "file_not_in_registry_systems",
-      "citySlug": "ujitawara",
       "file": "jumin-2026.json",
       "system": "jumin"
     },
