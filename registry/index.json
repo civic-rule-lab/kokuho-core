@@ -5690,12 +5690,14 @@
       "prefecture": "大阪府",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "prefectureSlug": "osaka",
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -6654,12 +6656,14 @@
       "prefecture": "福岡県",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "prefectureSlug": "fukuoka",
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -7275,11 +7279,13 @@
       "prefectureSlug": "kyoto",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -8698,11 +8704,13 @@
       "prefectureSlug": "hokkaido",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -8772,11 +8780,13 @@
       "prefectureSlug": "hokkaido",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -8789,11 +8799,13 @@
       "prefectureSlug": "hokkaido",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -8842,11 +8854,13 @@
       "prefectureSlug": "hokkaido",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -10117,11 +10131,13 @@
       "prefectureSlug": "hokkaido",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -13176,11 +13192,13 @@
       "prefectureSlug": "miyazaki",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -13758,11 +13776,13 @@
       "prefectureSlug": "ibaraki",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -13811,11 +13831,13 @@
       "prefectureSlug": "ibaraki",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -15386,11 +15408,13 @@
       "prefectureSlug": "tochigi",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -17396,11 +17420,13 @@
       "prefectureSlug": "gifu",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -17614,11 +17640,13 @@
       "prefectureSlug": "gifu",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -22858,11 +22886,13 @@
       "prefectureSlug": "kagoshima",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -23542,11 +23572,13 @@
       "prefectureSlug": "miyagi",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
@@ -25567,11 +25599,13 @@
       "prefecture": "長崎県",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       },
@@ -27008,11 +27042,13 @@
       "prefecture": "石川県",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       },
@@ -29372,11 +29408,13 @@
       "prefectureSlug": "yamanashi",
       "systems": [
         "kokuho",
+        "jumin",
         "kaigo",
         "kouki"
       ],
       "publishYear": {
         "kokuho": 2026,
+        "jumin": 2026,
         "kaigo": 2026,
         "kouki": 2026
       }
